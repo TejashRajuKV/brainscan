@@ -1,0 +1,7 @@
+model: resnet18
+input_channels: 3
+weights: IMAGENET1K_V1
+dropout: 0.3
+head_epochs: 5
+head_learning_rate: 0.001
+finetune_learning_rate: 0.0001

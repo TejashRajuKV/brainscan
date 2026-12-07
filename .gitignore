@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.py[cod]
+/.coverage
+/data/raw/
+/data/processed/
+/checkpoints/
+/mlruns/
+/frontend/node_modules/
+/frontend/dist/

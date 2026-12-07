@@ -1,0 +1,4 @@
+model: cnn
+input_channels: 1
+dropout: 0.3
+learning_rate: 0.001

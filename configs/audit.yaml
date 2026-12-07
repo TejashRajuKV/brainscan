@@ -1,0 +1,3 @@
+normalized_hash_size: 256
+phash_distance_threshold: 6
+phash_distance_sweep: [2, 4, 6, 8, 10]
