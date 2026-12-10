@@ -172,8 +172,8 @@ def get_or_compute_norm_stats(
 def build_transforms(
     split: str,
     in_channels: int = 1,
-    mean: float = 0.2,
-    std: float = 0.2,
+    mean: float | None = 0.2,
+    std: float | None = 0.2,
 ) -> T.Compose:
     """Build deterministic val/test transforms or training-only geometric/intensity transforms.
 
@@ -192,6 +192,8 @@ def build_transforms(
         raise ValueError(f"Unknown split '{split}'; expected 'train', 'val', or 'test'.")
 
     if in_channels == 1:
+        if mean is None or std is None:
+            raise ValueError("Grayscale normalization requires a training mean and standard deviation")
         steps.append(T.Normalize(mean=[mean], std=[std]))
     elif in_channels == 3:
         steps.append(T.Lambda(lambda x: x.repeat(3, 1, 1)))

@@ -51,3 +51,33 @@ Use `--dataset figshare` or `--dataset kaggle` to train one track at a time. The
 - [docs/dataset_documentation.md](docs/dataset_documentation.md)
 - [experiments/leakage/leakage_report.md](experiments/leakage/leakage_report.md)
 - [docs/ai_log.md](docs/ai_log.md)
+
+## Transfer learning, explainability, and robustness (E03, E04, E07, E08)
+
+Use the same verified dataset files and reviewed Figshare and grouped Kaggle splits for all three models. The default transfer plan covers five Figshare folds, one Kaggle fold, and seeds 42, 123, and 2026. The runner checks the frozen split hashes before training and resumes from completed runs. ImageNet weights download on the first transfer run.
+
+```bash
+# Run the full study and resume completed training and analysis steps on restart.
+python -m experiments.run_anil_study
+
+# Print the full model, dataset, fold, and seed plan.
+python -m experiments.run_transfer --model cnn --model resnet18 --model mobilenetv2
+
+# Train both transfer models. Matching CNN baseline results can be reused if available.
+python -m experiments.run_transfer --run
+python -m experiments.run_transfer --model cnn --run
+
+# Generate coverage, per-run and per-class scores, paired E03 intervals, E04 cost,
+# confusion matrices, and case indexes from saved metrics and predictions.
+python -m src.evaluation.compare
+
+# Example E07 and E08 commands for the prespecified Figshare fold 0, seed 42 checkpoint.
+python -m experiments.run_explainability checkpoints/figshare_resnet18_patient_reviewed_s42_f0_best.pt
+python -m experiments.robustness.run_e08 checkpoints/figshare_resnet18_patient_reviewed_s42_f0_best.pt
+```
+
+The study runner saves a `*_latest.pt` recovery checkpoint after each completed training epoch. It restores model, optimizer, scheduler, and random state if that run is interrupted. The separate `*_best.pt` model is selected using validation macro-F1 and used for held-out analysis. A direct call to `src.training.train_cnn` can enable epoch recovery with `--resume-training`.
+
+Add `--dataset`, `--model`, `--fold`, or `--seed` to run a subset of the plan. E03 pairs image IDs on the same split, fold, and seed and uses the same bootstrap draw of patient or duplicate groups for both models. Check `results/tables/transfer_coverage.csv` before using a summary as a full study result. E04 separates latency by inference device.
+
+E07 writes predicted-class Grad-CAM mask overlap against random and centre baselines on Figshare. It also saves Grad-CAM and occlusion examples for correct predictions, confident errors, and low-confidence cases. E08 applies noise, brightness, contrast, blur, JPEG compression, and rotation independently before model normalization and reports the macro-F1 change from clean images. Each analysis records its checkpoint and split hashes. Keep reduced-epoch checks in a separate results directory so they cannot be counted in the study.

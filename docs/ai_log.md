@@ -47,3 +47,8 @@ Codex generated two light-background illustrations with the built-in ImageGen to
   - `python -m src.training.train_cnn ... --overfit-test 64 --device mps`: reached `1.0000` accuracy and `1.0000` macro-F1 at epoch `35`.
   - 1-epoch pipeline smoke test into `/tmp/brainscan_smoke` (cleaned up afterward): verified checkpointing, `model.eval()` + `torch.no_grad()` single-pass test evaluation, predictions CSV, and metrics JSON.
   - Executed `notebooks/01_eda.ipynb` and `notebooks/02_leakage_audit.ipynb`.
+
+### Transfer learning and held-out analysis
+
+- AI assisted with the two-stage ResNet18 and MobileNetV2 training code, matched evaluation, Grad-CAM and occlusion, and the robustness sweeps.
+- The transfer runs use the reviewed Figshare patient grouping and the frozen Kaggle duplicate grouping. Full study results are generated from held-out predictions once the configured runs complete.
