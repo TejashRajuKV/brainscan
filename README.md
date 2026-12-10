@@ -33,15 +33,18 @@ Full 3-seed (`42, 123, 2026`) training runs are ready to execute on GPU/Colab or
 ```bash
 # Phase 4 acceptance check: overfit 64 Figshare training images (verified: 100% acc / 1.0000 macro-F1)
 python -m src.training.train_cnn --config configs/cnn.yaml --dataset figshare \
-  --split-file data/manifests/splits_figshare_patient_demo.csv --fold 0 --seed 42 --overfit-test 64
+  --split-file data/manifests/splits_figshare_patient_reviewed_demo.csv --fold 0 --seed 42 --overfit-test 64
 
 # Single run example (Figshare patient-level fold 0, seed 42)
 python -m src.training.train_cnn --config configs/cnn.yaml --dataset figshare \
-  --split-file data/manifests/splits_figshare_patient.csv --fold 0 --seed 42
+  --split-file data/manifests/splits_figshare_patient_reviewed.csv --fold 0 --seed 42
 
-# Full E02 + E05 suite (Figshare 5-fold patient vs image-level + Kaggle grouped vs image-level, 3 seeds)
-python -m experiments.leakage.run_e05_cnn --config configs/cnn.yaml --run
+# Full E02 + Custom CNN E05 suite (39 runs, 3 seeds)
+# Includes the cleaned official Kaggle holdout as a separate evaluation.
+python -m experiments.leakage.run_e05_cnn --config configs/cnn.yaml --run --resume
 ```
+
+Use `--dataset figshare` or `--dataset kaggle` to train one track at a time. The runner verifies the frozen split checksums before training. Resume skips runs with matching configurations and split hashes that have both metrics and predictions. The Custom CNN E05 table includes accuracy, macro-F1, and per-class F1 differences once both regimes for a dataset have all planned runs.
 
 ## Key Documentation
 - [DECISIONS.md](DECISIONS.md)

@@ -1,1 +1,3 @@
 *.pdf binary
+/data/manifests/splits_*.csv text eol=lf
+/data/manifests/kaggle_official_removed_test.csv text eol=lf

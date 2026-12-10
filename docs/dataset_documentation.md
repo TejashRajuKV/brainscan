@@ -49,6 +49,14 @@ Full tables are in `results/tables/e01_*.csv` and [leakage_report.md](../experim
 
 Full SHA-256 digests are stored in [splits_hashes.json](../data/manifests/splits_hashes.json). Note that `splits_kaggle_official.csv` leaves only `47` clean `notumor` test images (`353` of `400` removed), making `splits_kaggle_grouped.csv` the balanced primary benchmark for Kaggle.
 
+### Reviewed Figshare splits
+
+Rechecking Figshare v8 reproduced all 3,064 decoded grayscale hashes, labels, and patient IDs. The pHash sweep at distance ≤4 found 83 direct matches across distinct literal IDs, including 8 at distance 2. Reviewing those image pairs side by side showed many matches driven by similar outlines and acquisition planes. The three strongest affine-aligned matches with a shared ID stem provide evidence that suffixes can distinguish closely related acquisitions. Literal IDs alone had split some of these cases across partitions.
+
+The reviewed split groups Figshare IDs of the form `MR` followed by digits and a final letter by their numeric stem, keeping all other IDs as provided. Eight stems cover 20 literal IDs and 389 slices. This is a conservative grouping rule based on the dataset labels and image pairs. It does not establish patient identity for the underlying cases. The revised CV and demo files are `splits_figshare_patient_reviewed.csv` and `splits_figshare_patient_reviewed_demo.csv`. The tests verify that both literal IDs and reviewed groups stay inside one partition per fold. The original split files remain frozen for reproducibility.
+
+The reviewed manifests were generated with scikit-learn 1.8.0 and seed 42. See [class counts by fold](../results/tables/split_class_counts_reviewed_figshare.csv). The CNN batch runner uses the reviewed CV for Figshare and keeps the original image-level split as the E05 control.
+
 ## 5. Limitations
 - Deduplicating Kaggle removes detectable exact/near-duplicate leakage, **not** unknown patient-level overlap (Kaggle provides no `patient_id`).
 - Both datasets consist of 2D MRI slices with no independent clinical label verification or external hospital cohort validation.

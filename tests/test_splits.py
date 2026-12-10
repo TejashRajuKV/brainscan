@@ -7,7 +7,12 @@ from typing import cast
 import pandas as pd
 import pytest
 
-from src.data.splitting import assert_no_group_overlap
+from src.data.splitting import (
+    REVIEWED_FIGSHARE_CV,
+    REVIEWED_FIGSHARE_DEMO,
+    assert_no_group_overlap,
+    figshare_review_groups,
+)
 from src.utils.config import get_project_root
 from src.utils.io import read_json, sha256_file
 
@@ -37,6 +42,8 @@ def test_frozen_split_hashes_match() -> None:
     [
         ("splits_figshare_patient.csv", "figshare", ["patient_id", "group_id"]),
         ("splits_figshare_patient_demo.csv", "figshare", ["patient_id", "group_id"]),
+        (REVIEWED_FIGSHARE_CV, "figshare", ["patient_id", "group_id", "review_group"]),
+        (REVIEWED_FIGSHARE_DEMO, "figshare", ["patient_id", "group_id", "review_group"]),
         ("splits_kaggle_grouped.csv", "kaggle", ["group_id"]),
         ("splits_kaggle_official.csv", "kaggle", ["group_id"]),
     ],
@@ -48,6 +55,9 @@ def test_zero_group_and_patient_overlap(fname: str, dataset: str, group_cols: li
     merged = sp.merge(sub, on="image_id", how="left")
 
     assert bool(merged["label"].notna().all()), f"Unmatched image_id in {fname}"
+    if "review_group" in group_cols:
+        assert len(merged) == merged["fold"].nunique() * len(sub)
+        merged["review_group"] = figshare_review_groups(merged["patient_id"])
     for gcol in group_cols:
         assert_no_group_overlap(merged, split_col="split", group_col=gcol)
 

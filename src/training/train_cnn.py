@@ -26,7 +26,7 @@ from src.data.preprocessing import build_transforms, get_or_compute_norm_stats
 from src.models.cnn import benchmark_latency_ms, build_custom_cnn, count_parameters
 from src.training.seed import set_seed
 from src.utils.config import get_env_metadata, get_project_root, load_config, resolve_path
-from src.utils.io import ensure_dir, write_json
+from src.utils.io import ensure_dir, sha256_file, write_json
 
 
 def compute_ece(probs: np.ndarray, labels: np.ndarray, bins: int = 15) -> float:
@@ -406,7 +406,9 @@ def train_and_evaluate(
     )
     for idx, cname in enumerate(class_names):
         pred_df[f"prob_{cname}"] = test_probs[:, idx]
-    pred_df.to_csv(pred_path, index=False)
+    pending_predictions = pred_path.with_suffix(".csv.tmp")
+    pred_df.to_csv(pending_predictions, index=False)
+    pending_predictions.replace(pred_path)
 
     # Save full run metrics JSON
     metrics_dir = ensure_dir(out_root / "metrics")
@@ -416,6 +418,7 @@ def train_and_evaluate(
         "dataset": dataset_name,
         "model": "custom_cnn",
         "split_file": str(split_path.name),
+        "split_sha256": sha256_file(split_path),
         "split_tag": split_tag,
         "fold": int(fold),
         "seed": int(seed),
@@ -436,8 +439,11 @@ def train_and_evaluate(
         "history": history,
         "test_metrics": test_metrics,
         "predictions_csv": str(pred_path),
+        "predictions_sha256": sha256_file(pred_path),
     }
-    write_json(payload, metrics_path)
+    pending_metrics = metrics_path.with_suffix(".json.tmp")
+    write_json(payload, pending_metrics)
+    pending_metrics.replace(metrics_path)
     print(
         f"[{run_id}] Test acc={test_metrics['accuracy']:.4f} "
         f"macro_f1={test_metrics['macro_f1']:.4f} bal_acc={test_metrics['balanced_accuracy']:.4f} "

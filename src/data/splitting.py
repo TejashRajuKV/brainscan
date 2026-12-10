@@ -10,7 +10,15 @@ import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 
 from src.utils.config import get_project_root, load_config, resolve_path
-from src.utils.io import ensure_dir, sha256_file, write_json
+from src.utils.io import ensure_dir, read_json, sha256_file, write_json
+
+REVIEWED_FIGSHARE_CV = "splits_figshare_patient_reviewed.csv"
+REVIEWED_FIGSHARE_DEMO = "splits_figshare_patient_reviewed_demo.csv"
+
+
+def figshare_review_groups(patient_ids: pd.Series) -> pd.Series:
+    """Keep related suffixed Figshare case IDs together after auditing pHash matches."""
+    return patient_ids.str.replace(r"^(MR\d+)[A-Z]$", r"\1", regex=True)
 
 
 def assert_no_group_overlap(
@@ -238,20 +246,20 @@ def generate_all_splits(
         "splits_kaggle_official.csv": (kag_official, kag_df, "group_id"),
     }
 
-    hashes: dict[str, str] = {}
+    hashes_path = manifests_dir / "splits_hashes.json"
+    hashes: dict[str, str] = read_json(hashes_path) if hashes_path.is_file() else {}
     summary_rows: list[dict[str, Any]] = []
     for fname, (sp_df, sub_manifest, gcol) in split_map.items():
         out_path = manifests_dir / fname
-        sp_df.to_csv(out_path, index=False)
+        sp_df.to_csv(out_path, index=False, lineterminator="\n")
         hashes[fname] = sha256_file(out_path)
         summary_rows.extend(_summarize_split(sp_df, sub_manifest, fname, gcol))
 
     removed_out = manifests_dir / "kaggle_official_removed_test.csv"
-    removed_test_df.to_csv(removed_out, index=False)
+    removed_test_df.to_csv(removed_out, index=False, lineterminator="\n")
     hashes["kaggle_official_removed_test.csv"] = sha256_file(removed_out)
 
-    hashes_out = manifests_dir / "splits_hashes.json"
-    write_json(hashes, hashes_out)
+    write_json(hashes, hashes_path)
 
     counts_df = pd.DataFrame(summary_rows)
     counts_out = resolve_path("results/tables/split_class_counts.csv", root)
@@ -270,6 +278,48 @@ def generate_all_splits(
     return hashes
 
 
+def freeze_reviewed_figshare_splits(config_path: str | Path = "configs/audit.yaml") -> None:
+    """Add reviewed Figshare splits without overwriting the original seven manifests."""
+    cfg = load_config(config_path)
+    root = get_project_root()
+    manifests_dir = resolve_path(cfg["paths"]["manifests_dir"], root)
+    hashes_path = manifests_dir / "splits_hashes.json"
+    hashes = read_json(hashes_path)
+    for name, digest in hashes.items():
+        if sha256_file(manifests_dir / name) != digest:
+            raise ValueError(f"Frozen split checksum mismatch: {name}")
+    names = (REVIEWED_FIGSHARE_CV, REVIEWED_FIGSHARE_DEMO)
+    if any((manifests_dir / name).exists() for name in names):
+        raise FileExistsError("The reviewed Figshare splits are already frozen.")
+
+    manifest_path = resolve_path(cfg["audit"]["outputs"]["dataset_manifest"], root)
+    manifest = pd.read_csv(manifest_path, dtype={"patient_id": str})
+    figshare = manifest.loc[(manifest["dataset"] == "figshare") & ~manifest["is_corrupt"]].copy()
+    if figshare["patient_id"].isna().any():
+        raise ValueError("A Figshare slice is missing its patient ID.")
+    figshare["review_group"] = figshare_review_groups(figshare["patient_id"])
+    seed = int(cfg["primary_seed"])
+    splits = (
+        make_cv_splits(figshare, seed=seed, group_col="review_group"),
+        make_single_holdout_split(figshare, seed=seed, group_col="review_group"),
+    )
+    counts: list[dict[str, Any]] = []
+    for name, split in zip(names, splits):
+        assignments = split.merge(figshare[["image_id", "patient_id", "review_group"]], on="image_id")
+        assert_no_group_overlap(assignments, group_col="patient_id")
+        assert_no_group_overlap(assignments, group_col="review_group")
+        counts.extend(_summarize_split(split, figshare, name, "review_group"))
+
+    for name, split in zip(names, splits):
+        path = manifests_dir / name
+        split.to_csv(path, index=False, lineterminator="\n")
+        hashes[name] = sha256_file(path)
+    write_json(hashes, hashes_path)
+    counts_path = root / "results/tables/split_class_counts_reviewed_figshare.csv"
+    pd.DataFrame(counts).to_csv(counts_path, index=False, lineterminator="\n")
+    print(f"Froze the two reviewed Figshare splits and wrote {counts_path}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate and freeze grouped/image-level dataset splits.")
     parser.add_argument("--config", default="configs/audit.yaml", help="Path to audit config YAML.")
@@ -278,8 +328,12 @@ def main() -> None:
         action="store_true",
         help="Explicitly allow overwriting existing frozen split CSVs.",
     )
+    parser.add_argument("--review-figshare", action="store_true", help="Freeze additional reviewed Figshare splits.")
     args = parser.parse_args()
-    generate_all_splits(args.config, force_regenerate=args.force_regenerate)
+    if args.review_figshare:
+        freeze_reviewed_figshare_splits(args.config)
+    else:
+        generate_all_splits(args.config, force_regenerate=args.force_regenerate)
 
 
 if __name__ == "__main__":
