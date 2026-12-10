@@ -1,6 +1,11 @@
-model: mobilenetv2
-input_channels: 3
-weights: IMAGENET1K_V1
-head_epochs: 5
-head_learning_rate: 0.001
-finetune_learning_rate: 0.0001
+base_config: "configs/cnn.yaml"
+
+model:
+  name: mobilenetv2
+  in_channels: 3
+  weights: IMAGENET1K_V1
+
+training:
+  head_epochs: 5
+  head_lr: 0.001
+  lr: 0.0001

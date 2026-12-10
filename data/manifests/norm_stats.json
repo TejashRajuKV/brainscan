@@ -103,5 +103,12 @@
     "split_file": "splits_kaggle_official.csv",
     "fold": 0,
     "computed_on": "train_only"
+  },
+  "splits_figshare_patient_reviewed.csv::fold_0": {
+    "mean": 0.21965710858051804,
+    "std": 0.2284481483228772,
+    "split_file": "splits_figshare_patient_reviewed.csv",
+    "fold": 0,
+    "computed_on": "train_only"
   }
 }
