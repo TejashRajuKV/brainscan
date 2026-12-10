@@ -1,56 +1,50 @@
-# BrainScan AI
+# BrainScan AI — Data Engineering, Leakage Audit & Custom CNN
 
-Research prototype. Do not use for clinical decisions.
+> **Research prototype — not for clinical use.** This project is for learning and research only and must never be used for clinical decisions.
 
-BrainScan AI studies how duplicate images and patient overlap affect brain tumour classification from 2D MRI slices. It will compare a custom CNN, ResNet18 and MobileNetV2 on frozen splits. Figshare uses patient groups and provides tumour masks for explainability evaluation. Kaggle uses duplicate groups because patient IDs are unavailable.
+## Scope Implemented Here
+This repository includes the **Data & ML Engineering deliverables** from the BrainScan AI Project Guide:
+- **Phase 0–1 (Data & EDA):** Figshare `.mat` conversion to 16-bit PNGs + binary masks (`src/data/convert_figshare.py`), unified inventory and quality checks (`src/data/inventory.py`), verified [dataset_card.json](data/manifests/dataset_card.json), EDA figures, and [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb).
+- **Phase 2 (Experiment E01 — Duplicate & Leakage Audit):** Exact SHA-256, decoded `256x256` grayscale SHA-256, vectorized 64-bit pHash sweep (`T ∈ {2, 4, 6, 8, 10}`), union-find clustering, official Kaggle cross-split leakage, Kaggle-vs-Figshare overlap, label conflict detection (`src/data/deduplication.py`), [leakage_report.md](experiments/leakage/leakage_report.md), and [notebooks/02_leakage_audit.ipynb](notebooks/02_leakage_audit.ipynb).
+- **Phase 3 (Frozen Splits):** Patient-grouped (Figshare), duplicate-grouped (Kaggle), clean official Kaggle test, and image-level control splits (`src/data/splitting.py`) with SHA-256 hashes in [splits_hashes.json](data/manifests/splits_hashes.json) and `pytest` overlap verification (`tests/test_splits.py`).
+- **Phase 4–5 (Preprocessing & Custom CNN):** `224x224` caching, training-only normalization stats, training-only augmentation (`src/data/preprocessing.py`, `src/data/dataset.py`), 4-stage `CustomCNN` (`src/models/cnn.py`, `1,173,411` params for 3 classes / `1,173,668` for 4 classes; `5.78–6.13 ms` MPS / `36.02–37.51 ms` CPU batch-1 latency), YAML-driven trainer (`src/training/train_cnn.py`), and E02/E05 runner (`experiments/leakage/run_e05_cnn.py`).
 
-## Repository layout
+## Quickstart & Reproduction
 
-```text
-configs/           Shared, model-specific and audit YAML settings
-data/manifests/    Dataset inventories, audit outputs and frozen split manifests
-data/raw/          Local dataset downloads (ignored by Git)
-data/processed/    Local image and mask cache (ignored by Git)
-src/
-  data/            Inventory, auditing, splitting and preprocessing
-  models/          PyTorch model definitions
-  training/        Seeding and training
-  evaluation/      Metrics, calibration and robustness
-  explainability/  Grad-CAM, occlusion and tumour-mask comparison
-  reliability/     Shortcut and uncertainty analysis
-  utils/           Shared utilities
-experiments/       Leakage, shortcut-learning and robustness experiments
-notebooks/         Data exploration and results analysis
-backend/           FastAPI inference service
-frontend/          Research demo interface
-results/           Metrics, predictions, figures and tables
-checkpoints/       Local model weights (ignored by Git)
-tests/             Automated checks
-docs/              Project working notes and AI assistance log
-reports/           Research reports and presentation materials
+```bash
+# 1. Activate environment (Python 3.11.15, PyTorch 2.2.2)
+source .venv/bin/activate
+
+# 2. Run all unit & leakage tests (18 tests)
+pytest -v
+
+# 3. Reproduce Phases 1-4 (audit, caching; splits already frozen in data/manifests/)
+python -m src.data.convert_figshare --config configs/audit.yaml
+python -m src.data.inventory --config configs/audit.yaml
+python -m src.data.deduplication --config configs/audit.yaml
+python -m src.data.preprocessing --config configs/cnn.yaml
+
+# Note: splits_*.csv are frozen. Do NOT regenerate unless intentional (--force-regenerate).
 ```
 
-## Phase 0 setup on Windows
+## Running Custom CNN Training (E02 & E05)
+Full 3-seed (`42, 123, 2026`) training runs are ready to execute on GPU/Colab or MPS:
 
-Use Python 3.10 or newer. The pinned dependencies cover configuration and the seed checks. A CPU build of PyTorch is sufficient for these checks.
+```bash
+# Phase 4 acceptance check: overfit 64 Figshare training images (verified: 100% acc / 1.0000 macro-F1)
+python -m src.training.train_cnn --config configs/cnn.yaml --dataset figshare \
+  --split-file data/manifests/splits_figshare_patient_demo.csv --fold 0 --seed 42 --overfit-test 64
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -c "import sys, torch; print(sys.version); print('PyTorch', torch.__version__); print('CUDA available', torch.cuda.is_available())"
+# Single run example (Figshare patient-level fold 0, seed 42)
+python -m src.training.train_cnn --config configs/cnn.yaml --dataset figshare \
+  --split-file data/manifests/splits_figshare_patient.csv --fold 0 --seed 42
+
+# Full E02 + E05 suite (Figshare 5-fold patient vs image-level + Kaggle grouped vs image-level, 3 seeds)
+python -m experiments.leakage.run_e05_cnn --config configs/cnn.yaml --run
 ```
 
-The project document defines the build phases and acceptance tests. Phase 1 begins with dataset download and inventory. The audit and split freeze precede final training, and checkpoint selection uses validation macro-F1.
-
-## Frontend preview
-
-From the repository root, install the React and Vite dependencies and start the development server.
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-The landing page at `/` introduces the research question, methodology and datasets. Open `/analysis/` to preview a PNG or JPEG locally, view the illustration, or switch to Model Lab and Dataset Lab. The preview has no inference API connection and displays no experimental results. Use `npm run build` to generate both pages for static hosting.
+## Key Documentation
+- [DECISIONS.md](DECISIONS.md)
+- [docs/dataset_documentation.md](docs/dataset_documentation.md)
+- [experiments/leakage/leakage_report.md](experiments/leakage/leakage_report.md)
+- [docs/ai_log.md](docs/ai_log.md)

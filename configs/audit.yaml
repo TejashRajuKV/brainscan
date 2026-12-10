@@ -1,3 +1,28 @@
-normalized_hash_size: 256
-phash_distance_threshold: 6
-phash_distance_sweep: [2, 4, 6, 8, 10]
+# Audit and deduplication configuration (Experiment E01)
+base_config: "configs/base.yaml"
+
+audit:
+  hash_resize: 256
+  primary_phash_threshold: 4
+  phash_thresholds: [2, 4, 6, 8, 10]
+  quality:
+    min_size: 64
+    max_size: 4096
+    zero_var_eps: 1.0e-6
+    near_blank_std_thresh: 2.0
+    near_blank_mean_thresh: 2.0
+  outputs:
+    figshare_raw_index: "data/manifests/figshare_raw_index.csv"
+    dataset_manifest: "data/manifests/dataset_manifest.csv"
+    inventory_details: "data/manifests/inventory_details.csv"
+    image_stats: "data/manifests/image_stats.csv"
+    dataset_card: "data/manifests/dataset_card.json"
+    duplicate_groups: "data/manifests/duplicate_groups.csv"
+    overlap_kaggle_figshare: "data/manifests/overlap_kaggle_figshare.csv"
+    label_conflicts: "data/manifests/label_conflicts.csv"
+    leakage_report: "experiments/leakage/leakage_report.md"
+    phash_sweep_table: "results/tables/e01_phash_sweep.csv"
+    kaggle_cross_split_table: "results/tables/e01_kaggle_cross_split_by_class.csv"
+    cross_dataset_table: "results/tables/e01_cross_dataset_overlap.csv"
+    dataset_summary_json: "results/tables/dataset_summary.json"
+    figures_dir: "results/figures"

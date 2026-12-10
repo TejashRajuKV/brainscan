@@ -1,0 +1,6 @@
+label,n_test_total,n_test_leaked,pct_test_leaked,n_train_total,n_train_leaked
+glioma,400,83,20.75,1400,134
+meningioma,400,179,44.75,1400,221
+notumor,400,353,88.25,1400,757
+pituitary,400,98,24.5,1400,171
+ALL,1600,713,44.56,5600,1283

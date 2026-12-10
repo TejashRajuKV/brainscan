@@ -1,0 +1,11 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.11"
+include = ["src", "tests", "experiments"]
+exclude = [".venv", "data", "checkpoints", "FigShare_Dataset", "Kaggle_Dataset"]
+extraPaths = ["."]

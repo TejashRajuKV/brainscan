@@ -1,0 +1,92 @@
+{
+  "disclaimer": "Research prototype - not for clinical use.",
+  "environment": {
+    "python_version": "3.11.15",
+    "platform": "macOS-26.7.3-x86_64-i386-64bit",
+    "torch_version": "2.2.2",
+    "numpy_version": "1.26.4",
+    "cuda_available": false,
+    "cuda_version": null,
+    "mps_available": true,
+    "git_commit": "unknown"
+  },
+  "figshare": {
+    "source_folder": "FigShare_Dataset",
+    "licence": "CC BY 4.0",
+    "total_images": 3064,
+    "expected_total_section3": 3064,
+    "matches_expected_total": true,
+    "unique_patients": 233,
+    "expected_patients_section3": 233,
+    "class_counts": {
+      "glioma": 1426,
+      "pituitary": 930,
+      "meningioma": 708
+    },
+    "expected_class_counts_section3": {
+      "meningioma": 708,
+      "glioma": 1426,
+      "pituitary": 930
+    },
+    "label_to_id": {
+      "glioma": 0,
+      "meningioma": 1,
+      "pituitary": 2
+    },
+    "corrupt_count": 0,
+    "quality_flag_counts": {
+      "ok": 3064
+    },
+    "image_modes": {
+      "I;16": 3064
+    },
+    "archive_sha256": {
+      "brainTumorDataPublic_1-766.zip": "cdac0a7f4152cb34dd79b13543da96c37a6928ad8cb823e2662150b1a73ade54",
+      "brainTumorDataPublic_1533-2298.zip": "612d9f506c55c54db5f2f38b6d50741ef97a6d7c32b3e1be76e789674a97aefb",
+      "brainTumorDataPublic_2299-3064.zip": "9a673c55d139133cfbc57097bf155b5ac9f33684ee97f40bf2afba332d416a3a",
+      "brainTumorDataPublic_767-1532.zip": "d18e896d14f7af791cdd3d9b9342f9f974742a06132effde5a5219209862b4ce",
+      "cvind.mat": "b4310122ee77e08cab74332c11d77ee4c34754fbcd9d5376cbbb88f7debbd5e8"
+    }
+  },
+  "kaggle": {
+    "source_folder": "Kaggle_Dataset",
+    "version_verified": "v2 (7,200 images)",
+    "licence": "CC BY 4.0",
+    "total_images": 7200,
+    "expected_total_section3": 7200,
+    "matches_expected_total": true,
+    "split_counts": {
+      "Training": 5600,
+      "Testing": 1600
+    },
+    "training_class_counts": {
+      "glioma": 1400,
+      "meningioma": 1400,
+      "notumor": 1400,
+      "pituitary": 1400
+    },
+    "testing_class_counts": {
+      "glioma": 400,
+      "meningioma": 400,
+      "notumor": 400,
+      "pituitary": 400
+    },
+    "label_to_id": {
+      "glioma": 0,
+      "meningioma": 1,
+      "notumor": 2,
+      "pituitary": 3
+    },
+    "corrupt_count": 0,
+    "quality_flag_counts": {
+      "ok": 7200
+    },
+    "image_modes": {
+      "RGB": 4129,
+      "L": 3067,
+      "RGBA": 3,
+      "P": 1
+    },
+    "unique_dimensions_count": 447
+  }
+}

@@ -1,4 +1,22 @@
-model: cnn
-input_channels: 1
-dropout: 0.3
-learning_rate: 0.001
+# Custom CNN training configuration (Experiments E02 & E05)
+base_config: "configs/base.yaml"
+
+model:
+  name: "cnn"
+  in_channels: 1
+  channels: [32, 64, 128, 256]
+  double_conv: true
+  dropout: 0.4
+
+training:
+  batch_size: 32
+  num_workers: 0
+  optimizer: "adamw"
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  max_epochs: 40
+  patience: 7
+  selection_metric: "val_macro_f1"
+  use_class_weights_figshare: true
+  amp: true
+  seeds: [42, 123, 2026]

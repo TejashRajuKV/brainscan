@@ -1,0 +1,167 @@
+"""Experiment E05 (Data & ML): Custom CNN leakage-inflation runner and aggregator."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import Any, cast
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+from src.training.train_cnn import train_and_evaluate
+from src.utils.config import get_project_root, load_config, resolve_path
+from src.utils.io import ensure_dir, read_json
+
+E05_RUN_SPECS = [
+    ("figshare", "data/manifests/splits_figshare_patient.csv", "patient", [0, 1, 2, 3, 4]),
+    ("figshare", "data/manifests/splits_figshare_imagelevel.csv", "imagelevel", [0, 1, 2, 3, 4]),
+    ("kaggle", "data/manifests/splits_kaggle_grouped.csv", "grouped", [0]),
+    ("kaggle", "data/manifests/splits_kaggle_imagelevel.csv", "imagelevel", [0]),
+]
+
+
+def aggregate_e05_results(
+    results_dir: str | Path = "results",
+) -> pd.DataFrame:
+    """Aggregate real Custom CNN metrics JSON files in results/metrics/ into E02 & E05 tables."""
+    root = get_project_root()
+    res_root = resolve_path(results_dir, root)
+    metrics_dir = res_root / "metrics"
+    tables_dir = ensure_dir(res_root / "tables")
+    figures_dir = ensure_dir(res_root / "figures")
+
+    json_files = sorted(metrics_dir.glob("*_cnn_*.json"))
+    if not json_files:
+        print(f"No Custom CNN metrics JSON files found in {metrics_dir} yet.")
+        return pd.DataFrame()
+
+    rows: list[dict[str, Any]] = []
+    for jf in json_files:
+        data = read_json(jf)
+        tm = data["test_metrics"]
+        ms = data["model_stats"]
+        row: dict[str, Any] = {
+            "run_id": data["run_id"],
+            "dataset": data["dataset"],
+            "split_tag": data["split_tag"],
+            "fold": data["fold"],
+            "seed": data["seed"],
+            "accuracy": tm["accuracy"],
+            "macro_f1": tm["macro_f1"],
+            "balanced_accuracy": tm["balanced_accuracy"],
+            "weighted_f1": tm["weighted_f1"],
+            "roc_auc_ovr": tm.get("roc_auc_ovr"),
+            "brier_score": tm["brier_score"],
+            "ece_15": tm["ece_15"],
+            "params": ms["total_params"],
+            "inference_ms": ms["inference_ms_batch1"],
+        }
+        for cname, cmetrics in tm["per_class"].items():
+            row[f"f1_{cname}"] = cmetrics["f1"]
+            row[f"recall_{cname}"] = cmetrics["recall"]
+        rows.append(row)
+
+    runs_df = pd.DataFrame(rows)
+    runs_df.to_csv(tables_dir / "e02_cnn_per_run.csv", index=False)
+
+    summary_rows: list[dict[str, Any]] = []
+    metric_cols = ["accuracy", "macro_f1", "balanced_accuracy", "ece_15", "brier_score"]
+    for key, grp in runs_df.groupby(["dataset", "split_tag"]):
+        ds, tag = cast(tuple[str, str], key)
+        entry: dict[str, Any] = {
+            "dataset": ds,
+            "split_tag": tag,
+            "n_runs": int(len(grp)),
+            "params": int(np.asarray(grp["params"]).flat[0]),
+            "inference_ms_mean": float(np.mean(np.asarray(grp["inference_ms"], dtype=float))),
+        }
+        for col in metric_cols:
+            vals = np.asarray(grp[col], dtype=float)
+            entry[f"{col}_mean"] = float(np.mean(vals))
+            entry[f"{col}_std"] = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
+        summary_rows.append(entry)
+
+    summary_df = pd.DataFrame(summary_rows)
+    summary_df.to_csv(tables_dir / "e02_cnn_summary.csv", index=False)
+
+    # Compute E05 inflation delta (imagelevel - patient/grouped) where both exist
+    e05_rows: list[dict[str, Any]] = []
+    for ds, clean_tag, leaky_tag in [
+        ("figshare", "patient", "imagelevel"),
+        ("kaggle", "grouped", "imagelevel"),
+    ]:
+        c_sub = summary_df[(summary_df["dataset"] == ds) & (summary_df["split_tag"] == clean_tag)]
+        l_sub = summary_df[(summary_df["dataset"] == ds) & (summary_df["split_tag"] == leaky_tag)]
+        if not c_sub.empty and not l_sub.empty:
+            c_row, l_row = c_sub.iloc[0], l_sub.iloc[0]
+            e05_rows.append(
+                {
+                    "dataset": ds,
+                    "clean_split": clean_tag,
+                    "leaky_split": leaky_tag,
+                    "clean_acc_mean": c_row["accuracy_mean"],
+                    "leaky_acc_mean": l_row["accuracy_mean"],
+                    "delta_acc": l_row["accuracy_mean"] - c_row["accuracy_mean"],
+                    "clean_macro_f1_mean": c_row["macro_f1_mean"],
+                    "leaky_macro_f1_mean": l_row["macro_f1_mean"],
+                    "delta_macro_f1": l_row["macro_f1_mean"] - c_row["macro_f1_mean"],
+                }
+            )
+
+    e05_df = pd.DataFrame(e05_rows)
+    e05_df.to_csv(tables_dir / "e05_leakage_inflation_cnn.csv", index=False)
+
+    if not e05_df.empty:
+        fig, ax = plt.subplots(figsize=(7.5, 4.5))
+        melted = e05_df.melt(
+            id_vars=["dataset"],
+            value_vars=["clean_macro_f1_mean", "leaky_macro_f1_mean"],
+            var_name="Split Regime",
+            value_name="Macro-F1",
+        )
+        sns.barplot(data=melted, x="dataset", y="Macro-F1", hue="Split Regime", ax=ax)
+        ax.set_title("Experiment E05: Leakage Inflation on Custom CNN (Macro-F1)")
+        ax.set_ylim(0, 1.05)
+        plt.tight_layout()
+        fig.savefig(figures_dir / "e05_leakage_inflation_cnn.png", dpi=150)
+        plt.close(fig)
+
+    print(f"Aggregated {len(runs_df)} Custom CNN runs -> {tables_dir / 'e02_cnn_summary.csv'}")
+    if not e05_df.empty:
+        print("E05 Leakage Inflation Summary:")
+        print(e05_df.to_string(index=False))
+    return summary_df
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run or aggregate Custom CNN Experiments E02 & E05.")
+    parser.add_argument("--config", default="configs/cnn.yaml")
+    parser.add_argument("--run", action="store_true", help="Execute all E02 + E05 training runs across 3 seeds.")
+    parser.add_argument("--aggregate-only", action="store_true", help="Only aggregate existing results/metrics/*.json.")
+    parser.add_argument("--device", default="auto")
+    args = parser.parse_args()
+
+    if args.run:
+        cfg = load_config(args.config)
+        seeds = [int(s) for s in cfg["training"]["seeds"]]
+        for dataset_name, split_file, _, folds in E05_RUN_SPECS:
+            for fold in folds:
+                for seed in seeds:
+                    train_and_evaluate(
+                        config_path=args.config,
+                        dataset_name=dataset_name,
+                        split_file=split_file,
+                        fold=fold,
+                        seed=seed,
+                        device_arg=args.device,
+                    )
+    aggregate_e05_results()
+
+
+if __name__ == "__main__":
+    main()

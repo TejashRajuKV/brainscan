@@ -1,0 +1,10 @@
+{
+  "splits_figshare_patient.csv": "ab8685647b981f2f1246ca0563d13889f4fa99fbee66c4d29b3a1e29a93288ad",
+  "splits_figshare_patient_demo.csv": "734d8ade6fec587af9e9e5ec57a157117ddc03aeebf048dd26ab8c04c1cbfb74",
+  "splits_figshare_imagelevel.csv": "1ae2e592ea5539f4ba2e072a92538e643cf2ddde3e4f9271d8203979ccddd0e6",
+  "splits_figshare_imagelevel_demo.csv": "5f661ee0bde3a00666ed9ffba8fa389bd240ab66dd1656880ec6d1765be925b2",
+  "splits_kaggle_grouped.csv": "2f42ab5f54cc8164285d7e9cb5ddf9f13b64923eba4e9b52b108f30f939a0755",
+  "splits_kaggle_imagelevel.csv": "58be1588172d160c526f290a2134647677c021dabb761d0c6ecd0eecd832eae0",
+  "splits_kaggle_official.csv": "d10d7eb4f87da0504fa3b55d8fb85171376535a8889563f89933a9066706d5cc",
+  "kaggle_official_removed_test.csv": "d723966182ea72cc0c5f65582349ba32807db0749258ad76d1bfc63a36b62097"
+}

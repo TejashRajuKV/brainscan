@@ -27,3 +27,23 @@ Codex generated two light-background illustrations with the built-in ImageGen to
 > Create an original high-end editorial photograph for a white scientific research website. Wide landscape 3:2 photograph. One unbranded modern MRI scanner and examination bed in a bright minimal imaging room, photographed in three-quarter front view at eye level, scanner bore and table centrally framed with breathing room on all sides. The metal gantry shell is pale warm off-white and satin silver, with realistic materials. Floor and background are light warm gray and ivory with soft daylight, faint sage-blue tint inside the MRI bore, clean visual lines and delicate contact shadows. Distinct visible object silhouette against light wall, magazine-quality clinical architecture photography, realistic and understated, asymmetric architectural lines but subject entirely legible, no dark corners or neon, no text, no logos, no people. Fill the frame but avoid edge cropping of the gantry. This is illustrative artwork.
 
 > Create an original wide landscape 3:2 museum-quality editorial product photograph-style illustration for the light section of an MRI research website. A centered sculptural stack of four transparent glass MRI slice plates, arranged in clearly spaced parallel layers and seen in 3/4 view. Each plate carries a convincing dark slate gray and sage gray axial brain MRI imprint, with the surrounding glass translucent. The surfaces and thin rims catch natural window daylight, with delicate shadows on matte warm-white paper below. Warm ivory / pale mist-gray background across the entire image. All plates have breathing room around them, an uncluttered medical journal aesthetic with realistic glass and believable axial anatomy. Dark enough to read the brain texture, background stays light, no glow, no neon, no black background, no text, no logos, no people.
+
+## 2026-12-09 — Data Engineering, Leakage Audit (E01), Frozen Splits & Custom CNN
+
+- **Scope:** Data & ML Engineering modules (Phases 0–4 + Custom CNN & E05 training/aggregation framework).
+- **Environment Setup:** Created Python `3.11.15` `.venv` with `torch==2.2.2`, `torchvision==0.17.2`, `numpy==1.26.4` (macOS Intel `x86_64`, `mps=True`, `cuda=False`) and pinned `requirements.txt`.
+- **Verification & Bugs Caught:**
+  1. **MATLAB HDF5 Transpose Fix:** Inspecting `1.mat` against `cjdata.tumorBorder` revealed `h5py` reads `(W, H)` column-major arrays transposed; fixed via `.T` in `src/data/convert_figshare.py`, later confirmed visually by `d=0` pHash match between Kaggle `Tr-gl_1004.jpg` and Figshare `1867.png`.
+  2. **Pillow 13 16-bit PNG Fix:** `Image.fromarray(..., mode="I;16")` raised `Invalid mode for data type` under Pillow `13.0.0`; fixed to `Image.fromarray(img_u16)` which preserves `I;16` bit-exactly.
+  3. **pHash Threshold Selection (`T=4` vs `T=6`):** Sweeping `T ∈ {2, 4, 6, 8, 10}` revealed transitive chaining at `T=6` (`max_cluster_size=182`, `64` Kaggle label conflicts, `64.75%` test leaked). Switched primary threshold to `T=4` (`max_cluster_size=28`, `26` Kaggle label conflicts, `44.56%` test leaked) while keeping the full sweep in `e01_phash_sweep.csv`.
+  4. **Sweep Plot Filter Fix:** Fixed `e01_phash_threshold_sweep.png` left panel so it filters `dataset == "kaggle"` rather than plotting Kaggle and Figshare together.
+- **Executed Verifications:**
+  - `python -m src.data.convert_figshare --config configs/audit.yaml`: `3,064` Figshare `.mat` converted (`0` corrupt).
+  - `python -m src.data.inventory --config configs/audit.yaml`: `10,264` rows inventoried (`0` corrupt).
+  - `python -m src.data.deduplication --config configs/audit.yaml`: generated `leakage_report.md`, `dataset_summary.json`, and 5 EDA/E01 figures.
+  - `python -m src.data.splitting --config configs/audit.yaml`: generated 7 frozen split CSVs + `splits_hashes.json`.
+  - `python -m src.data.preprocessing --config configs/cnn.yaml`: cached `10,264` `224x224` float16 `.npy` files and computed `norm_stats.json` strictly on `train` splits.
+  - `pytest -v`: `18/18` tests passed (`test_dedup.py`, `test_splits.py`, `test_preprocessing.py`, `test_models.py`).
+  - `python -m src.training.train_cnn ... --overfit-test 64 --device mps`: reached `1.0000` accuracy and `1.0000` macro-F1 at epoch `35`.
+  - 1-epoch pipeline smoke test into `/tmp/brainscan_smoke` (cleaned up afterward): verified checkpointing, `model.eval()` + `torch.no_grad()` single-pass test evaluation, predictions CSV, and metrics JSON.
+  - Executed `notebooks/01_eda.ipynb` and `notebooks/02_leakage_audit.ipynb`.
