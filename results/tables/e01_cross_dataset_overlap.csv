@@ -1,0 +1,7 @@
+method,threshold,n_matching_pairs,n_unique_kaggle_images,n_unique_figshare_images
+exact_decoded_sha256,0,0,0,0
+phash_T2_plus_exact,2,1987,1774,1772
+phash_T4_plus_exact,4,2752,1827,1873
+phash_T6_plus_exact,6,4416,1995,2095
+phash_T8_plus_exact,8,9121,2571,2509
+phash_T10_plus_exact,10,24145,3880,2855

@@ -1,0 +1,231 @@
+{
+  "disclaimer": "Research prototype - not for clinical use.",
+  "dataset_card": {
+    "disclaimer": "Research prototype - not for clinical use.",
+    "environment": {
+      "python_version": "3.11.15",
+      "platform": "macOS-26.7.3-x86_64-i386-64bit",
+      "torch_version": "2.2.2",
+      "numpy_version": "1.26.4",
+      "cuda_available": false,
+      "cuda_version": null,
+      "mps_available": true,
+      "git_commit": "unknown"
+    },
+    "figshare": {
+      "source_folder": "FigShare_Dataset",
+      "licence": "CC BY 4.0",
+      "total_images": 3064,
+      "expected_total_section3": 3064,
+      "matches_expected_total": true,
+      "unique_patients": 233,
+      "expected_patients_section3": 233,
+      "class_counts": {
+        "glioma": 1426,
+        "pituitary": 930,
+        "meningioma": 708
+      },
+      "expected_class_counts_section3": {
+        "meningioma": 708,
+        "glioma": 1426,
+        "pituitary": 930
+      },
+      "label_to_id": {
+        "glioma": 0,
+        "meningioma": 1,
+        "pituitary": 2
+      },
+      "corrupt_count": 0,
+      "quality_flag_counts": {
+        "ok": 3064
+      },
+      "image_modes": {
+        "I;16": 3064
+      },
+      "archive_sha256": {
+        "brainTumorDataPublic_1-766.zip": "cdac0a7f4152cb34dd79b13543da96c37a6928ad8cb823e2662150b1a73ade54",
+        "brainTumorDataPublic_1533-2298.zip": "612d9f506c55c54db5f2f38b6d50741ef97a6d7c32b3e1be76e789674a97aefb",
+        "brainTumorDataPublic_2299-3064.zip": "9a673c55d139133cfbc57097bf155b5ac9f33684ee97f40bf2afba332d416a3a",
+        "brainTumorDataPublic_767-1532.zip": "d18e896d14f7af791cdd3d9b9342f9f974742a06132effde5a5219209862b4ce",
+        "cvind.mat": "b4310122ee77e08cab74332c11d77ee4c34754fbcd9d5376cbbb88f7debbd5e8"
+      }
+    },
+    "kaggle": {
+      "source_folder": "Kaggle_Dataset",
+      "version_verified": "v2 (7,200 images)",
+      "licence": "CC BY 4.0",
+      "total_images": 7200,
+      "expected_total_section3": 7200,
+      "matches_expected_total": true,
+      "split_counts": {
+        "Training": 5600,
+        "Testing": 1600
+      },
+      "training_class_counts": {
+        "glioma": 1400,
+        "meningioma": 1400,
+        "notumor": 1400,
+        "pituitary": 1400
+      },
+      "testing_class_counts": {
+        "glioma": 400,
+        "meningioma": 400,
+        "notumor": 400,
+        "pituitary": 400
+      },
+      "label_to_id": {
+        "glioma": 0,
+        "meningioma": 1,
+        "notumor": 2,
+        "pituitary": 3
+      },
+      "corrupt_count": 0,
+      "quality_flag_counts": {
+        "ok": 7200
+      },
+      "image_modes": {
+        "RGB": 4129,
+        "L": 3067,
+        "RGBA": 3,
+        "P": 1
+      },
+      "unique_dimensions_count": 447
+    }
+  },
+  "leakage_audit_e01": {
+    "primary_phash_threshold": 4,
+    "kaggle_exact": {
+      "dataset": "kaggle",
+      "method": "exact_file_or_decoded_sha256",
+      "threshold": 0,
+      "n_images": 7200,
+      "n_unique_groups": 6878,
+      "n_dup_clusters": 277,
+      "n_images_in_dup_clusters": 599,
+      "n_redundant_images": 322,
+      "max_cluster_size": 6,
+      "n_label_conflict_clusters": 0,
+      "n_cross_split_clusters": 111.0,
+      "n_test_total": 1600.0,
+      "n_test_with_train_twin": 114.0,
+      "pct_test_with_train_twin": 7.12,
+      "n_train_with_test_twin": 115.0,
+      "n_cross_patient_dup_clusters": NaN,
+      "n_images_in_cross_patient_clusters": NaN
+    },
+    "kaggle_primary": {
+      "dataset": "kaggle",
+      "method": "phash_T4_plus_exact",
+      "threshold": 4,
+      "n_images": 7200,
+      "n_unique_groups": 4769,
+      "n_dup_clusters": 1102,
+      "n_images_in_dup_clusters": 3533,
+      "n_redundant_images": 2431,
+      "max_cluster_size": 28,
+      "n_label_conflict_clusters": 26,
+      "n_cross_split_clusters": 511.0,
+      "n_test_total": 1600.0,
+      "n_test_with_train_twin": 713.0,
+      "pct_test_with_train_twin": 44.56,
+      "n_train_with_test_twin": 1283.0,
+      "n_cross_patient_dup_clusters": NaN,
+      "n_images_in_cross_patient_clusters": NaN
+    },
+    "kaggle_T6": {
+      "dataset": "kaggle",
+      "method": "phash_T6_plus_exact",
+      "threshold": 6,
+      "n_images": 7200,
+      "n_unique_groups": 3412,
+      "n_dup_clusters": 1230,
+      "n_images_in_dup_clusters": 5018,
+      "n_redundant_images": 3788,
+      "max_cluster_size": 182,
+      "n_label_conflict_clusters": 64,
+      "n_cross_split_clusters": 614.0,
+      "n_test_total": 1600.0,
+      "n_test_with_train_twin": 1036.0,
+      "pct_test_with_train_twin": 64.75,
+      "n_train_with_test_twin": 2261.0,
+      "n_cross_patient_dup_clusters": NaN,
+      "n_images_in_cross_patient_clusters": NaN
+    },
+    "kaggle_cross_split_by_class": [
+      {
+        "label": "glioma",
+        "n_test_total": 400,
+        "n_test_leaked": 83,
+        "pct_test_leaked": 20.75,
+        "n_train_total": 1400,
+        "n_train_leaked": 134
+      },
+      {
+        "label": "meningioma",
+        "n_test_total": 400,
+        "n_test_leaked": 179,
+        "pct_test_leaked": 44.75,
+        "n_train_total": 1400,
+        "n_train_leaked": 221
+      },
+      {
+        "label": "notumor",
+        "n_test_total": 400,
+        "n_test_leaked": 353,
+        "pct_test_leaked": 88.25,
+        "n_train_total": 1400,
+        "n_train_leaked": 757
+      },
+      {
+        "label": "pituitary",
+        "n_test_total": 400,
+        "n_test_leaked": 98,
+        "pct_test_leaked": 24.5,
+        "n_train_total": 1400,
+        "n_train_leaked": 171
+      },
+      {
+        "label": "ALL",
+        "n_test_total": 1600,
+        "n_test_leaked": 713,
+        "pct_test_leaked": 44.56,
+        "n_train_total": 5600,
+        "n_train_leaked": 1283
+      }
+    ],
+    "figshare_primary": {
+      "dataset": "figshare",
+      "method": "phash_T4_plus_exact",
+      "threshold": 4,
+      "n_images": 3064,
+      "n_unique_groups": 2444,
+      "n_dup_clusters": 376,
+      "n_images_in_dup_clusters": 996,
+      "n_redundant_images": 620,
+      "max_cluster_size": 16,
+      "n_label_conflict_clusters": 10,
+      "n_cross_split_clusters": NaN,
+      "n_test_total": NaN,
+      "n_test_with_train_twin": NaN,
+      "pct_test_with_train_twin": NaN,
+      "n_train_with_test_twin": NaN,
+      "n_cross_patient_dup_clusters": 39.0,
+      "n_images_in_cross_patient_clusters": 172.0
+    },
+    "cross_dataset_overlap_primary": {
+      "method": "phash_T4_plus_exact",
+      "threshold": 4,
+      "n_matching_pairs": 2752,
+      "n_unique_kaggle_images": 1827,
+      "n_unique_figshare_images": 1873
+    },
+    "n_label_conflicts": 89
+  },
+  "figures": [
+    "results/figures/eda_class_distribution.png",
+    "results/figures/eda_image_dimensions_and_intensity.png",
+    "results/figures/e01_phash_threshold_sweep.png",
+    "results/figures/e01_kaggle_cross_split_leakage.png",
+    "results/figures/e01_duplicate_examples.png"
+  ]
+}

@@ -1,13 +1,35 @@
+# Virtual environments, caches & editor config
 .venv/
 __pycache__/
+*.py[cod]
+/.coverage
 .pytest_cache/
 .ruff_cache/
 .ipynb_checkpoints/
-*.py[cod]
-/.coverage
-/data/raw/
-/data/processed/
-/checkpoints/
-/mlruns/
+.vscode/
+.DS_Store
+
+# Frontend & tracking artifacts
 /frontend/node_modules/
 /frontend/dist/
+/mlruns/
+
+# Raw data, processed caches, checkpoints & reports (do not commit raw data or PDFs)
+/data/raw/
+/data/processed/
+FigShare_Dataset/
+Kaggle_Dataset/
+/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+*.mat
+*.png
+*.jpg
+*.jpeg
+*.zip
+*.pdf
+!results/figures/*.png
+!frontend/public/favicon.png

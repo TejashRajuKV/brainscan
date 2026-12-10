@@ -1,0 +1,14 @@
+dataset,method,threshold,n_images,n_unique_groups,n_dup_clusters,n_images_in_dup_clusters,n_redundant_images,max_cluster_size,n_label_conflict_clusters,n_cross_split_clusters,n_test_total,n_test_with_train_twin,pct_test_with_train_twin,n_train_with_test_twin,n_cross_patient_dup_clusters,n_images_in_cross_patient_clusters
+kaggle,exact_file_sha256,0,7200,7013,153,340,187,5,0,0.0,1600.0,0.0,0.0,0.0,,
+kaggle,exact_file_or_decoded_sha256,0,7200,6878,277,599,322,6,0,111.0,1600.0,114.0,7.12,115.0,,
+kaggle,phash_T2_plus_exact,2,7200,5636,732,2296,1564,23,4,358.0,1600.0,510.0,31.88,832.0,,
+kaggle,phash_T4_plus_exact,4,7200,4769,1102,3533,2431,28,26,511.0,1600.0,713.0,44.56,1283.0,,
+kaggle,phash_T6_plus_exact,6,7200,3412,1230,5018,3788,182,64,614.0,1600.0,1036.0,64.75,2261.0,,
+kaggle,phash_T8_plus_exact,8,7200,1872,819,6147,5328,2731,50,462.0,1600.0,1296.0,81.0,3818.0,,
+kaggle,phash_T10_plus_exact,10,7200,719,356,6837,6481,5531,12,207.0,1600.0,1452.0,90.75,4962.0,,
+figshare,exact_file_or_decoded_sha256,0,3064,3064,0,0,0,1,0,,,,,,0.0,0.0
+figshare,phash_T2_plus_exact,2,3064,2899,129,294,165,5,2,,,,,,7.0,20.0
+figshare,phash_T4_plus_exact,4,3064,2444,376,996,620,16,10,,,,,,39.0,172.0
+figshare,phash_T6_plus_exact,6,3064,1669,484,1879,1395,204,29,,,,,,67.0,688.0
+figshare,phash_T8_plus_exact,8,3064,765,294,2593,2299,1541,12,,,,,,41.0,1823.0
+figshare,phash_T10_plus_exact,10,3064,183,76,2957,2881,2682,2,,,,,,9.0,2745.0

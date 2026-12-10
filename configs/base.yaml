@@ -1,11 +1,45 @@
+# Base configuration for BrainScan AI (Research prototype - not for clinical use)
+project:
+  name: "BrainScan AI"
+  disclaimer: "Research prototype - not for clinical use."
+
+paths:
+  raw_figshare_zips: "FigShare_Dataset"
+  raw_figshare_mat: "data/raw/figshare/mat"
+  raw_kaggle: "Kaggle_Dataset"
+  processed_figshare_images: "data/processed/figshare/images"
+  processed_figshare_masks: "data/processed/figshare/masks"
+  cache_224: "data/processed/cache_224"
+  manifests_dir: "data/manifests"
+  results_dir: "results"
+  checkpoints_dir: "checkpoints"
+
+datasets:
+  figshare:
+    classes: ["glioma", "meningioma", "pituitary"]
+    raw_label_map:
+      1: "meningioma"
+      2: "glioma"
+      3: "pituitary"
+    expected_total: 3064
+    expected_patients: 233
+    expected_counts:
+      meningioma: 708
+      glioma: 1426
+      pituitary: 930
+    licence: "CC BY 4.0"
+  kaggle:
+    classes: ["glioma", "meningioma", "notumor", "pituitary"]
+    expected_total: 7200
+    expected_train_per_class: 1400
+    expected_test_per_class: 400
+    licence: "CC BY 4.0"
+
+preprocessing:
+  image_size: 224
+  figshare_percentile: 99.5
+
+seeds: [42, 123, 2026]
 seed: 42
 experiment_seeds: [42, 123, 2026]
-image_size: 224
-training:
-  batch_size: 32
-  optimizer: adamw
-  weight_decay: 0.0001
-  max_epochs: 50
-  early_stopping_patience: 7
-  selection_metric: macro_f1
-  mixed_precision_on_cuda: true
+primary_seed: 42
