@@ -1,4 +1,4 @@
-# BrainScan AI — Data Engineering, Leakage Audit & Custom CNN
+# BrainScan AI
 
 > **Research prototype — not for clinical use.** This project is for learning and research only and must never be used for clinical decisions.
 
@@ -47,6 +47,10 @@ python -m experiments.leakage.run_e05_cnn --config configs/cnn.yaml --run --resu
 Use `--dataset figshare` or `--dataset kaggle` to train one track at a time. The runner verifies the frozen split checksums before training. Resume skips runs with matching configurations and split hashes that have both metrics and predictions. The Custom CNN E05 table includes accuracy, macro-F1, and per-class F1 differences once both regimes for a dataset have all planned runs.
 
 ## Key Documentation
+- [Model card](MODEL_CARD.md)
+- [Research report and project acceptance checklist](reports/brainscan_research_report.md)
+- [App and evaluation review follow-up](reports/review_followup.md)
+- [Grouped results notebook](notebooks/03_results.ipynb) and [failure analysis notebook](notebooks/04_error_analysis.ipynb)
 - [DECISIONS.md](DECISIONS.md)
 - [docs/dataset_documentation.md](docs/dataset_documentation.md)
 - [experiments/leakage/leakage_report.md](experiments/leakage/leakage_report.md)
@@ -81,3 +85,54 @@ The study runner saves a `*_latest.pt` recovery checkpoint after each completed 
 Add `--dataset`, `--model`, `--fold`, or `--seed` to run a subset of the plan. E03 pairs image IDs on the same split, fold, and seed and uses the same bootstrap draw of patient or duplicate groups for both models. Check `results/tables/transfer_coverage.csv` before using a summary as a full study result. E04 separates latency by inference device.
 
 E07 writes predicted-class Grad-CAM mask overlap against random and centre baselines on Figshare. It also saves Grad-CAM and occlusion examples for correct predictions, confident errors, and low-confidence cases. E08 applies noise, brightness, contrast, blur, JPEG compression, and rotation independently before model normalization and reports the macro-F1 change from clean images. Each analysis records its checkpoint and split hashes. Keep reduced-epoch checks in a separate results directory so they cannot be counted in the study.
+
+## Shortcut baseline and calibration
+
+```bash
+python -m experiments.shortcut_learning.run_e06_metadata
+python -m experiments.run_calibration checkpoints/demo/figshare_cnn.pt --cache-dir data/processed/cache_224
+```
+
+E06 uses the existing Kaggle group split to fit a logistic model to image size, file size, intensity, and border statistics. E09 fits temperature and the rejection threshold on validation data. It saves the paired test metrics and risk–coverage curve to `results/` and places the validation-derived calibration sidecar next to the checkpoint.
+
+## Local research demo
+
+```bash
+python -m pip install -r backend/requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Open [the workspace](http://127.0.0.1:8000/analysis/). Model Lab and Dataset Lab use the checked-in result tables and figures. MRI Analysis lists the trusted checkpoints available at startup. Its responses indicate whether validation-derived calibration is installed. Uploads are used to compute the request and are not retained by the demo. The application is a local research prototype and supports a single PNG or JPEG up to 10 MB.
+
+Place a verified training checkpoint in `checkpoints/demo/` as `{dataset}_{model}.pt` where the dataset is `figshare` or `kaggle` and the model is `cnn`, `resnet18`, or `mobilenetv2`. A matching `{dataset}_{model}.calibration.json` is optional and must contain the exact checkpoint checksum. Set `BRAINSCAN_CHECKPOINTS` to use a different directory. Checkpoints are local artifacts and are not downloaded or tracked by Git. For frontend development, run `npm --prefix frontend run dev` with Uvicorn running. The development proxy defaults to port 8000.
+
+Run the tests with `python -m pytest -q` after installing the research and backend dependencies. A stopped E05 run can resume at its saved epoch with `--resume`. Use the same YAML and the same output and checkpoint directories when resuming.
+
+### Review experiment commands
+
+Use the prepared image cache and the dataset root containing the original Figshare PNGs for the following commands. Refresh the workspace after a new checkpoint is installed. Restart the local server after replacing an existing checkpoint or image screen.
+
+```bash
+python -m experiments.run_image_screen --dataset figshare --cache-dir data/processed/cache_224
+python -m experiments.run_image_screen --dataset kaggle --cache-dir data/processed/cache_224
+python -m experiments.run_cross_dataset checkpoints/demo/figshare_cnn.pt --cache-dir data/processed/cache_224
+python -m experiments.run_gradcam_randomization checkpoints/demo/figshare_cnn.pt --cache-dir data/processed/cache_224
+python -m experiments.run_calibration checkpoints/demo/figshare_cnn.pt --cache-dir data/processed/cache_224 --image-screen checkpoints/demo/figshare.image-screen.json
+python -m experiments.run_review_ablations --cache-dir data/processed/cache_224 --data-root . --install-demo checkpoints/demo
+```
+
+Install the image-screen parameters as `checkpoints/demo/{dataset}.image-screen.json` to activate the optional gate. The risk–coverage measurement depends on the checkpoint and screen in use. The batch reads one image at a time from the browser and writes no scan files to result directories.
+
+### Patient aggregation, reverse transfer and ONNX export
+
+```bash
+python -m experiments.run_prediction_summary --cohort benchmark --source results
+python -m experiments.run_cross_dataset checkpoints/demo/kaggle_cnn.pt --cache-dir data/processed/cache_224
+python -m experiments.run_cross_dataset checkpoints/demo/kaggle_cnn.pt --cache-dir data/processed/cache_224 --slice-filter
+python -m pip install onnx==1.17.0 onnxruntime==1.20.1
+python -m experiments.export_onnx checkpoints/demo/figshare_cnn.pt --cache-dir data/processed/cache_224
+```
+
+Use `--cohort pilot` for preliminary training receipts. The ensemble requires all three model predictions from the same fold and seed. The forward evaluation preserves the existing audit against the full Figshare inventory and excludes linked Kaggle duplicate groups. The default reverse evaluation excludes reviewed Figshare patient groups linked to the Kaggle checkpoint's train or validation partitions. The slice-filtered sensitivity analysis can still contain other slices from linked patients. The ONNX benchmark compares warmed single-slice inference after preprocessing and records logits parity and CPU thread counts.

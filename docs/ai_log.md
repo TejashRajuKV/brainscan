@@ -52,3 +52,11 @@ Codex generated two light-background illustrations with the built-in ImageGen to
 
 - AI assisted with the two-stage ResNet18 and MobileNetV2 training code, matched evaluation, Grad-CAM and occlusion, and the robustness sweeps.
 - The transfer runs use the reviewed Figshare patient grouping and the frozen Kaggle duplicate grouping. Full study results are generated from held-out predictions once the configured runs complete.
+
+### Project completion audit and research demo
+
+- AI compared the repository and locally available artifacts with project document v2.0. It integrated the existing E06 runner, implemented the FastAPI and React workspace integration, added tests, and drafted the evidence-linked research report.
+- E06 was reproduced using the frozen Kaggle grouping. E09 fitted parameters on the validation partition of the local Figshare CNN and recorded both the improvement in Brier score and the increase in held-out ECE.
+- The local demo checkpoint was associated with the older run metadata after checking the configuration, class order, best epoch, validation score, and frozen split and predictions checksums. The grouped benchmark numbers still come directly from the transfer result files.
+- The project report records which experiment coverage is supported by saved artifacts and which deliverables still require additional runs or review.
+- The first E05 pair reused one configuration, fold index, and seed across the two frozen split regimes. Both metrics were published with the corresponding manifest, checkpoint, and prediction hashes. The remaining Custom CNN E05 runs were started with epoch-level checkpoint recovery.
