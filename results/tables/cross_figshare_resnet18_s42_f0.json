@@ -1,0 +1,68 @@
+{
+  "checkpoint_sha256": "f3c71b2ef982cd63496460bfe5879760a55cb99e528cd4e5ebac2fa5154bd51a",
+  "training_split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "overlap_audit_sha256": "acfbb346bbcbc08db5fc0f1bd76d0f73aea72928204dcd6c14899436c00ff5c1",
+  "manifest_sha256": "7cbcd240f13de0db88eee4d4a888423b37f049a62b0347cf13988911e43a7bf8",
+  "training_dataset": "figshare",
+  "evaluation_dataset": "kaggle",
+  "classes": [
+    "glioma",
+    "meningioma",
+    "pituitary"
+  ],
+  "source_fold": 0,
+  "source_seed": 42,
+  "shared_before_filter": 5400,
+  "excluded_shared": 1846,
+  "n_test": 3554,
+  "class_counts": {
+    "glioma": 1460,
+    "meningioma": 1113,
+    "pituitary": 981
+  },
+  "accuracy": 0.8646595385481148,
+  "macro_f1": 0.8631568146317986,
+  "per_class": {
+    "glioma": {
+      "precision": 0.9811783960720131,
+      "recall": 0.8212328767123288,
+      "f1-score": 0.8941088739746458,
+      "support": 1460.0
+    },
+    "meningioma": {
+      "precision": 0.7987910189982729,
+      "recall": 0.8310871518418689,
+      "f1-score": 0.8146191105239983,
+      "support": 1113.0
+    },
+    "pituitary": {
+      "precision": 0.8083475298126065,
+      "recall": 0.9673802242609582,
+      "f1-score": 0.8807424593967518,
+      "support": 981.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      1199,
+      201,
+      60
+    ],
+    [
+      23,
+      925,
+      165
+    ],
+    [
+      0,
+      32,
+      949
+    ]
+  ],
+  "n_duplicate_groups": 2763,
+  "bootstrap_draws": 1000,
+  "accuracy_ci_low": 0.8501799507524922,
+  "accuracy_ci_high": 0.8797869133631955,
+  "macro_f1_ci_low": 0.8484602413907713,
+  "macro_f1_ci_high": 0.8785287310514093
+}

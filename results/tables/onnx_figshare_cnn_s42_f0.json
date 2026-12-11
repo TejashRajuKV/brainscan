@@ -1,0 +1,46 @@
+{
+  "dataset": "figshare",
+  "model": "cnn",
+  "fold": 0,
+  "seed": 42,
+  "checkpoint_sha256": "ec0d39b3b6d5bd77ff0487f5af25098c7e38b9d27f6d40e28ea20557e5daa8cd",
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "onnx_sha256": "569851f97e3fcd6240337c0baa7530a46a7bb3e5677fa4b09812c3dc9c71224e",
+  "onnx_size_bytes": 4694367,
+  "opset": 17,
+  "input": "preprocessed and normalized float32 NCHW",
+  "output": "logits",
+  "normalization": {
+    "mean": 0.2196571085803526,
+    "std": 0.22844814832301719,
+    "input_shape": [
+      1,
+      1,
+      224,
+      224
+    ]
+  },
+  "class_names": [
+    "glioma",
+    "meningioma",
+    "pituitary"
+  ],
+  "platform": "Windows-10-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "torch": "2.11.0+cpu",
+  "onnxruntime": "1.20.1",
+  "threads": 1,
+  "batch_size_for_latency": 1,
+  "warmup": 15,
+  "repeats": 60,
+  "parity_slices": 16,
+  "max_absolute_logit_difference": 2.384185791015625e-06,
+  "pytorch_cpu": {
+    "median_ms": 260.2016,
+    "p95_ms": 291.81339499999996
+  },
+  "onnxruntime_cpu": {
+    "median_ms": 462.40755,
+    "p95_ms": 658.552185
+  }
+}

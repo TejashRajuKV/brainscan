@@ -1,0 +1,10 @@
+image_id,case,figure
+figshare_2491,correct,glioma_correct_figshare_2491.png
+figshare_2779,error,glioma_error_figshare_2779.png
+figshare_1860,low_confidence,glioma_low_confidence_figshare_1860.png
+figshare_0194,correct,meningioma_correct_figshare_0194.png
+figshare_0496,error,meningioma_error_figshare_0496.png
+figshare_0026,low_confidence,meningioma_low_confidence_figshare_0026.png
+figshare_0925,correct,pituitary_correct_figshare_0925.png
+figshare_1760,error,pituitary_error_figshare_1760.png
+figshare_0997,low_confidence,pituitary_low_confidence_figshare_0997.png

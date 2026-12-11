@@ -1,0 +1,26 @@
+{
+  "run_id": "figshare_mobilenetv2_patient_reviewed_s42_f0",
+  "dataset": "figshare",
+  "model": "mobilenetv2",
+  "fold": 0,
+  "seed": 42,
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "checkpoint_sha256": "d347c0dd9003535ef7df6d125a54c2ac526e3aa446bfccc8fc66bce473a0078f",
+  "temperature": 1.0942594674267863,
+  "threshold": 0.7617768915098049,
+  "validation_target_coverage": 0.9,
+  "n_val": 613,
+  "n_test": 613,
+  "ece_before": 0.04615608277229666,
+  "ece_after": 0.04739013058831788,
+  "brier_before": 0.14369938201792679,
+  "brier_after": 0.1431590134248221,
+  "test_coverage": 0.9037520391517129,
+  "test_accepted_accuracy": 0.944043321299639,
+  "image_screen": {
+    "parameters_sha256": "e84735e93f452ef7ba86455e8a00e9f4484f4a3578d23ce5bde232af23b6afdf",
+    "test_coverage": 0.8450244698205547,
+    "test_accepted_accuracy": 0.9401544401544402,
+    "test_screen_rejected": 40
+  }
+}

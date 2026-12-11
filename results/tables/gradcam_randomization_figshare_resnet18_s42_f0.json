@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "f3c71b2ef982cd63496460bfe5879760a55cb99e528cd4e5ebac2fa5154bd51a",
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "seed": 947,
+  "images_per_class": 12,
+  "stages": {
+    "all": {
+      "n": 36,
+      "n_defined": 22,
+      "median_spearman": -0.22792266661654564,
+      "randomized_flat": 14
+    },
+    "head": {
+      "n": 36,
+      "n_defined": 36,
+      "median_spearman": 0.19378486729194044,
+      "randomized_flat": 0
+    }
+  }
+}

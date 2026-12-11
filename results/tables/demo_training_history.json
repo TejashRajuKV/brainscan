@@ -1,0 +1,126 @@
+{
+  "run_id": "figshare_cnn_patient_reviewed_s42_f0",
+  "dataset": "figshare",
+  "fold": 0,
+  "seed": 42,
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "best_epoch": 9,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.7429699004669313,
+      "train_macro_f1": 0.6510558215170936,
+      "val_loss": 2.211982732836224,
+      "val_macro_f1": 0.20942028985507247
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5145217834022281,
+      "train_macro_f1": 0.7826016429236834,
+      "val_loss": 0.7809346976521353,
+      "val_macro_f1": 0.6039074372449083
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.43827122423931614,
+      "train_macro_f1": 0.8135825015326658,
+      "val_loss": 0.5733704323383568,
+      "val_macro_f1": 0.6754508611955421
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.39671545270607445,
+      "train_macro_f1": 0.8415980047395296,
+      "val_loss": 2.937581776974413,
+      "val_macro_f1": 0.22720773067917524
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3790967361322554,
+      "train_macro_f1": 0.8367590924121969,
+      "val_loss": 0.3832356586541865,
+      "val_macro_f1": 0.7807446791053348
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.33236076062599906,
+      "train_macro_f1": 0.8549420215003263,
+      "val_loss": 1.2511917391570124,
+      "val_macro_f1": 0.6145110366520248
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.3397709160427015,
+      "train_macro_f1": 0.8512625674142716,
+      "val_loss": 1.0231359810074625,
+      "val_macro_f1": 0.49644136506709186
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.327113764005854,
+      "train_macro_f1": 0.8591834987746706,
+      "val_loss": 0.5717529704578549,
+      "val_macro_f1": 0.7057776790968133
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.2848960053220278,
+      "train_macro_f1": 0.8753606850759802,
+      "val_loss": 0.3306427908177088,
+      "val_macro_f1": 0.8444000752306754
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.2715617558707091,
+      "train_macro_f1": 0.876803683350173,
+      "val_loss": 0.4452186089015124,
+      "val_macro_f1": 0.8046635416265525
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.2848452748781449,
+      "train_macro_f1": 0.8788704555067884,
+      "val_loss": 1.891745570433276,
+      "val_macro_f1": 0.49957011830215275
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.2743828537690497,
+      "train_macro_f1": 0.8865077919247661,
+      "val_loss": 0.7507834514241428,
+      "val_macro_f1": 0.7363523156105437
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.244513037058163,
+      "train_macro_f1": 0.901136249796561,
+      "val_loss": 0.3819028914907604,
+      "val_macro_f1": 0.789814093449626
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.23265253673829503,
+      "train_macro_f1": 0.9006512490276299,
+      "val_loss": 0.756945968160427,
+      "val_macro_f1": 0.6295832116668739
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.23273402475169228,
+      "train_macro_f1": 0.9001448609580084,
+      "val_loss": 1.0565653830576007,
+      "val_macro_f1": 0.6222768556332683
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.21670720762734313,
+      "train_macro_f1": 0.9033160710877467,
+      "val_loss": 1.442182294696229,
+      "val_macro_f1": 0.5917484332578672
+    }
+  ],
+  "label": "Figshare \u00b7 Custom CNN demo run (fold 0, seed 42)",
+  "source_metrics_sha256": "5a01d118bf5e8381599d2fc986575e1db602e0bfaa123709efb807352a69cb5b",
+  "checkpoint_sha256": "ec0d39b3b6d5bd77ff0487f5af25098c7e38b9d27f6d40e28ea20557e5daa8cd",
+  "source_checkpoint_sha256": "9a4d2f5e7ffcc57965de00e32d8265795de281752c25440ff43c1b34bd877750"
+}

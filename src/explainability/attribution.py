@@ -15,7 +15,7 @@ def resize_heatmaps(maps: torch.Tensor, size: tuple[int, int]) -> torch.Tensor:
 
 @torch.enable_grad()
 def gradcam(
-    model: nn.Module, layer: nn.Module, images: torch.Tensor,
+    model: nn.Module, layer: nn.Module, images: torch.Tensor, *, targets: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, tuple[int, int]]:
     features = []
 
@@ -25,7 +25,7 @@ def gradcam(
     hook = layer.register_forward_hook(capture)
     try:
         logits = model(images.detach().requires_grad_(True))
-        predicted = logits.argmax(dim=1, keepdim=True)
+        predicted = logits.argmax(dim=1, keepdim=True) if targets is None else targets.reshape(-1, 1).to(logits.device)
         activations = features[0]
         gradients, = torch.autograd.grad(logits.gather(1, predicted).sum(), activations)
         weights = gradients.mean(dim=(-2, -1), keepdim=True)

@@ -1,0 +1,4 @@
+label,geometry,count,recall
+glioma,square,1088,0.5367647058823529
+meningioma,square,148,0.9527027027027027
+pituitary,square,237,0.7805907172995781

@@ -32,4 +32,8 @@ Kaggle_Dataset/
 *.zip
 *.pdf
 !results/figures/*.png
+!results/explainability/figshare_cnn_demo/*.png
 !frontend/public/favicon.png
+
+# Local model exports
+/results/onnx/

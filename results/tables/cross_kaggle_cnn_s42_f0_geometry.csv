@@ -1,0 +1,3 @@
+label,geometry,count,recall
+glioma,square,62,0.4032258064516129
+meningioma,square,2,1.0

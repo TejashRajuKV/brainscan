@@ -1,0 +1,26 @@
+{
+  "run_id": "figshare_resnet18_patient_reviewed_s42_f0",
+  "dataset": "figshare",
+  "model": "resnet18",
+  "fold": 0,
+  "seed": 42,
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "checkpoint_sha256": "f3c71b2ef982cd63496460bfe5879760a55cb99e528cd4e5ebac2fa5154bd51a",
+  "temperature": 1.2388480423721846,
+  "threshold": 0.7676418576333358,
+  "validation_target_coverage": 0.9,
+  "n_val": 613,
+  "n_test": 613,
+  "ece_before": 0.05307818051140489,
+  "ece_after": 0.04738409737472396,
+  "brier_before": 0.15440682307163883,
+  "brier_after": 0.15333723048698822,
+  "test_coverage": 0.8955954323001631,
+  "test_accepted_accuracy": 0.936247723132969,
+  "image_screen": {
+    "parameters_sha256": "e84735e93f452ef7ba86455e8a00e9f4484f4a3578d23ce5bde232af23b6afdf",
+    "test_coverage": 0.831973898858075,
+    "test_accepted_accuracy": 0.9313725490196079,
+    "test_screen_rejected": 40
+  }
+}

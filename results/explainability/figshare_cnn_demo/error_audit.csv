@@ -1,0 +1,4 @@
+image_id,true,pred,confidence,correct,min_train_phash_distance,train_candidate_count_t4,audit_conflict_flag
+figshare_0496,meningioma,pituitary,0.999671220779419,False,12,0,False
+figshare_1760,pituitary,meningioma,0.9520018100738524,False,8,0,False
+figshare_2779,glioma,pituitary,0.9060679078102112,False,8,0,False

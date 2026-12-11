@@ -1,0 +1,13 @@
+{
+  "dataset": "figshare",
+  "mat_files_examined": 3064,
+  "cjdata_fields": {
+    "PID": 3064,
+    "image": 3064,
+    "label": 3064,
+    "tumorBorder": 3064,
+    "tumorMask": 3064
+  },
+  "candidate_slice_position_fields": [],
+  "figshare_raw_index_sha256": "e53e41f4d5de11db73f9021ba874c47146a965166780ce1022a91b71fcd8e8ac"
+}

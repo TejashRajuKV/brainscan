@@ -1,0 +1,69 @@
+{
+  "checkpoint_sha256": "3cea4ba0ce3aa362f1ce31a46376da7f3546d787bb0ee862b79f70943d07dd95",
+  "training_split_sha256": "2f42ab5f54cc8164285d7e9cb5ddf9f13b64923eba4e9b52b108f30f939a0755",
+  "overlap_audit_sha256": "acfbb346bbcbc08db5fc0f1bd76d0f73aea72928204dcd6c14899436c00ff5c1",
+  "manifest_sha256": "7cbcd240f13de0db88eee4d4a888423b37f049a62b0347cf13988911e43a7bf8",
+  "training_dataset": "kaggle",
+  "evaluation_dataset": "figshare",
+  "classes": [
+    "glioma",
+    "meningioma",
+    "pituitary"
+  ],
+  "source_fold": 0,
+  "source_seed": 42,
+  "shared_before_filter": 3064,
+  "excluded_shared": 3000,
+  "n_test": 64,
+  "class_counts": {
+    "glioma": 62,
+    "meningioma": 2
+  },
+  "accuracy": 0.421875,
+  "macro_f1": null,
+  "classes_without_test_examples": [
+    "pituitary"
+  ],
+  "overlap_reference": "source_train_and_validation",
+  "n_overlap_reference_images": 6171,
+  "full_head_accuracy": 0.421875,
+  "full_head_predictions_outside_shared_classes": 0,
+  "target_exclusion_unit": "reviewed_patient",
+  "per_class": {
+    "glioma": {
+      "precision": 1.0,
+      "recall": 0.4032258064516129,
+      "f1-score": 0.5747126436781609,
+      "support": 62.0
+    },
+    "meningioma": {
+      "precision": 0.05128205128205128,
+      "recall": 1.0,
+      "f1-score": 0.0975609756097561,
+      "support": 2.0
+    },
+    "pituitary": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 0.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      25,
+      37,
+      0
+    ],
+    [
+      0,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ]
+  ]
+}

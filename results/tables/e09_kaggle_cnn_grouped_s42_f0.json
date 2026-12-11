@@ -1,0 +1,26 @@
+{
+  "run_id": "kaggle_cnn_grouped_s42_f0",
+  "dataset": "kaggle",
+  "model": "cnn",
+  "fold": 0,
+  "seed": 42,
+  "split_sha256": "2f42ab5f54cc8164285d7e9cb5ddf9f13b64923eba4e9b52b108f30f939a0755",
+  "checkpoint_sha256": "3cea4ba0ce3aa362f1ce31a46376da7f3546d787bb0ee862b79f70943d07dd95",
+  "temperature": 0.9646834103648348,
+  "threshold": 0.6222985987017098,
+  "validation_target_coverage": 0.9,
+  "n_val": 1029,
+  "n_test": 1029,
+  "ece_before": 0.030448365305706916,
+  "ece_after": 0.0258298896652231,
+  "brier_before": 0.19811630363439026,
+  "brier_after": 0.19808248020930214,
+  "test_coverage": 0.9144800777453839,
+  "test_accepted_accuracy": 0.9043570669500531,
+  "image_screen": {
+    "parameters_sha256": "582f78bca63b576bc706d1fb0fdf49d05642a060edf14e6205e3fc7c93132980",
+    "test_coverage": 0.8629737609329446,
+    "test_accepted_accuracy": 0.911036036036036,
+    "test_screen_rejected": 63
+  }
+}

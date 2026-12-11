@@ -1,0 +1,14 @@
+{
+  "dataset": "figshare",
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "fold": 0,
+  "threshold": 134.2505235170045,
+  "n_train": 1838,
+  "n_validation": 613,
+  "n_test_mri": 613,
+  "test_mri_rejected": 40,
+  "n_non_mri_controls": 20,
+  "non_mri_rejected": 19,
+  "control_auroc": 0.9963295269168027,
+  "controls": "Bundled scikit-image images; proxy sources, no clinical or external MRI validation."
+}

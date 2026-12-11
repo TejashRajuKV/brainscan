@@ -1,0 +1,26 @@
+{
+  "run_id": "figshare_cnn_patient_reviewed_s42_f0",
+  "dataset": "figshare",
+  "model": "cnn",
+  "fold": 0,
+  "seed": 42,
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "checkpoint_sha256": "ec0d39b3b6d5bd77ff0487f5af25098c7e38b9d27f6d40e28ea20557e5daa8cd",
+  "temperature": 1.1006773001167345,
+  "threshold": 0.5838393355878744,
+  "validation_target_coverage": 0.9,
+  "n_val": 613,
+  "n_test": 613,
+  "ece_before": 0.03778542594393604,
+  "ece_after": 0.04378503132412331,
+  "brier_before": 0.24744972740171078,
+  "brier_after": 0.24721303063392308,
+  "test_coverage": 0.8776508972267537,
+  "test_accepted_accuracy": 0.8847583643122676,
+  "image_screen": {
+    "parameters_sha256": "e84735e93f452ef7ba86455e8a00e9f4484f4a3578d23ce5bde232af23b6afdf",
+    "test_coverage": 0.8156606851549756,
+    "test_accepted_accuracy": 0.886,
+    "test_screen_rejected": 40
+  }
+}
