@@ -60,3 +60,8 @@ Codex generated two light-background illustrations with the built-in ImageGen to
 - The local demo checkpoint was associated with the older run metadata after checking the configuration, class order, best epoch, validation score, and frozen split and predictions checksums. The grouped benchmark numbers still come directly from the transfer result files.
 - The project report records which experiment coverage is supported by saved artifacts and which deliverables still require additional runs or review.
 - The first E05 pair reused one configuration, fold index, and seed across the two frozen split regimes. Both metrics were published with the corresponding manifest, checkpoint, and prediction hashes. The remaining Custom CNN E05 runs were started with epoch-level checkpoint recovery.
+
+### Updated plan and tumour-presence check
+
+- AI checked the original guide against the repository and drafted the [working project plan](project_plan.md). The audit flagged the guide's Figshare best-model requirement and the Custom CNN-only scope of the running E05 batch.
+- AI implemented the fixed-checkpoint Kaggle border and centre masking check and the binary tumour-presence evaluation. The evaluation reused the grouped test manifest and installed validation-derived calibration and screening parameters without fitting them again.

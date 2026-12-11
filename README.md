@@ -2,8 +2,16 @@
 
 > **Research prototype — not for clinical use.** This project is for learning and research only and must never be used for clinical decisions.
 
-## Scope Implemented Here
-This repository includes the **Data & ML Engineering deliverables** from the BrainScan AI Project Guide:
+BrainScan AI studies how duplicate images and related MRI slices affect reported brain tumour classification performance. It compares a Custom CNN, ResNet18 and MobileNetV2 on frozen splits and exposes the results in a local research demo.
+
+The Figshare track classifies glioma, meningioma and pituitary tumour. The Kaggle track adds a no-tumour class. Its held-out check reports missed tumours, false alarms and abstentions on individual slices. Kaggle lacks patient IDs, so this check cannot establish performance on independently verified unseen patients. [Tumour-presence results](results/tables/e06_kaggle_image_check_cnn_s42_f0.json)
+
+## Project status
+
+The grouped comparison is published for all three models. The full Custom CNN E05 split comparison is in progress, so the paired Figshare pilot is the current evidence about the performance change. See the [updated project plan](docs/project_plan.md) for the guide's acceptance checklist, delivered features and work still needed.
+
+### Data and training pipeline
+
 - **Phase 0–1 (Data & EDA):** Figshare `.mat` conversion to 16-bit PNGs + binary masks (`src/data/convert_figshare.py`), unified inventory and quality checks (`src/data/inventory.py`), verified [dataset_card.json](data/manifests/dataset_card.json), EDA figures, and [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb).
 - **Phase 2 (Experiment E01 — Duplicate & Leakage Audit):** Exact SHA-256, decoded `256x256` grayscale SHA-256, vectorized 64-bit pHash sweep (`T ∈ {2, 4, 6, 8, 10}`), union-find clustering, official Kaggle cross-split leakage, Kaggle-vs-Figshare overlap, label conflict detection (`src/data/deduplication.py`), [leakage_report.md](experiments/leakage/leakage_report.md), and [notebooks/02_leakage_audit.ipynb](notebooks/02_leakage_audit.ipynb).
 - **Phase 3 (Frozen Splits):** Patient-grouped (Figshare), duplicate-grouped (Kaggle), clean official Kaggle test, and image-level control splits (`src/data/splitting.py`) with SHA-256 hashes in [splits_hashes.json](data/manifests/splits_hashes.json) and `pytest` overlap verification (`tests/test_splits.py`).
@@ -15,7 +23,7 @@ This repository includes the **Data & ML Engineering deliverables** from the Bra
 # 1. Activate environment (Python 3.11.15, PyTorch 2.2.2)
 source .venv/bin/activate
 
-# 2. Run all unit & leakage tests (18 tests)
+# 2. Run the unit, API and leakage tests
 pytest -v
 
 # 3. Reproduce Phases 1-4 (audit, caching; splits already frozen in data/manifests/)
@@ -26,6 +34,8 @@ python -m src.data.preprocessing --config configs/cnn.yaml
 
 # Note: splits_*.csv are frozen. Do NOT regenerate unless intentional (--force-regenerate).
 ```
+
+To reproduce a published table from a clean checkout with the Python dependencies installed, run `python -m experiments.shortcut_learning.run_e06_metadata`. This check uses the committed manifests and image statistics and regenerates [the E06 metadata table](results/tables/e06_metadata_baseline.csv).
 
 ## Running Custom CNN Training (E02 & E05)
 Full 3-seed (`42, 123, 2026`) training runs are ready to execute on GPU/Colab or MPS:
@@ -78,6 +88,7 @@ python -m src.evaluation.compare
 # Example E07 and E08 commands for the prespecified Figshare fold 0, seed 42 checkpoint.
 python -m experiments.run_explainability checkpoints/figshare_resnet18_patient_reviewed_s42_f0_best.pt
 python -m experiments.robustness.run_e08 checkpoints/figshare_resnet18_patient_reviewed_s42_f0_best.pt
+python -m experiments.robustness.plot_summary
 ```
 
 The study runner saves a `*_latest.pt` recovery checkpoint after each completed training epoch. It restores model, optimizer, scheduler, and random state if that run is interrupted. The separate `*_best.pt` model is selected using validation macro-F1 and used for held-out analysis. A direct call to `src.training.train_cnn` can enable epoch recovery with `--resume-training`.
@@ -104,7 +115,12 @@ npm --prefix frontend run build
 python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open [the workspace](http://127.0.0.1:8000/analysis/). Model Lab and Dataset Lab use the checked-in result tables and figures. MRI Analysis lists the trusted checkpoints available at startup. Its responses indicate whether validation-derived calibration is installed. Uploads are used to compute the request and are not retained by the demo. The application is a local research prototype and supports a single PNG or JPEG up to 10 MB.
+Open the [landing page](http://127.0.0.1:8000/) for the robot guide and anatomy illustrations, the [3D brain explorer](http://127.0.0.1:8000/brain/) for the interactive anatomy view, or [MRI Analysis](http://127.0.0.1:8000/analysis/) for the research workspace.
+
+- **MRI Analysis** offers single-image inference and Grad-CAM or occlusion, with optional calibrated confidence and image screening. Comparison mode shows all available checkpoints for the selected dataset and offers an equal-weight average when all three are available and none abstains.
+- **Batch and exports** support up to 20 PNG or JPEG images per batch, each up to 10 MB. The browser generates prediction CSVs and downloadable HTML research reports. HTML reports can include scan pixels in overlays.
+- **Privacy** The browser strips PNG ancillary metadata, re-encodes JPEG images and sends a generic filename. The local demo uses uploads for the request and does not retain them. Remove identifying text embedded in the image pixels before uploading.
+- **Model Lab and Dataset Lab** show the saved benchmark tables, training curves, dataset summaries and leakage figures.
 
 Place a verified training checkpoint in `checkpoints/demo/` as `{dataset}_{model}.pt` where the dataset is `figshare` or `kaggle` and the model is `cnn`, `resnet18`, or `mobilenetv2`. A matching `{dataset}_{model}.calibration.json` is optional and must contain the exact checkpoint checksum. Set `BRAINSCAN_CHECKPOINTS` to use a different directory. Checkpoints are local artifacts and are not downloaded or tracked by Git. For frontend development, run `npm --prefix frontend run dev` with Uvicorn running. The development proxy defaults to port 8000.
 
@@ -121,9 +137,12 @@ python -m experiments.run_cross_dataset checkpoints/demo/figshare_cnn.pt --cache
 python -m experiments.run_gradcam_randomization checkpoints/demo/figshare_cnn.pt --cache-dir data/processed/cache_224
 python -m experiments.run_calibration checkpoints/demo/figshare_cnn.pt --cache-dir data/processed/cache_224 --image-screen checkpoints/demo/figshare.image-screen.json
 python -m experiments.run_review_ablations --cache-dir data/processed/cache_224 --data-root . --install-demo checkpoints/demo
+python -m experiments.shortcut_learning.run_e06_image_check checkpoints/demo/kaggle_cnn.pt --cache-dir data/processed/cache_224 --image-screen checkpoints/demo/kaggle.image-screen.json
 ```
 
 Install the image-screen parameters as `checkpoints/demo/{dataset}.image-screen.json` to activate the optional gate. The risk–coverage measurement depends on the checkpoint and screen in use. The batch reads one image at a time from the browser and writes no scan files to result directories.
+
+The E06 image check uses a fixed checkpoint and the frozen Kaggle duplicate-grouped test split. It compares full images with border-only and centre-only inputs, then reports tumour-presence metrics before and after the installed screen and confidence rule. It does not fit model weights or thresholds.
 
 ### Patient aggregation, reverse transfer and ONNX export
 
