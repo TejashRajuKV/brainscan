@@ -1,0 +1,62 @@
+{
+  "dataset": "kaggle",
+  "model": "cnn",
+  "fold": 0,
+  "seed": 42,
+  "checkpoint_sha256": "3cea4ba0ce3aa362f1ce31a46376da7f3546d787bb0ee862b79f70943d07dd95",
+  "split_sha256": "2f42ab5f54cc8164285d7e9cb5ddf9f13b64923eba4e9b52b108f30f939a0755",
+  "calibration_sha256": "be7f58fea730fd7c563c64881f3880a3d8a5217b285e8a4453820014bf54f9e6",
+  "image_screen_sha256": "582f78bca63b576bc706d1fb0fdf49d05642a060edf14e6205e3fc7c93132980",
+  "n_test": 1029,
+  "class_order": [
+    "glioma",
+    "meningioma",
+    "notumor",
+    "pituitary"
+  ],
+  "border_fraction_per_edge": 0.1,
+  "mask_fill": 0.18590779633197405,
+  "four_class_chance_balanced_accuracy": 0.25,
+  "four_class_inputs": {
+    "clean": {
+      "balanced_accuracy": 0.8707733840074805,
+      "macro_f1": 0.8725323546079792,
+      "macro_roc_auc_ovr": 0.9710139953000656
+    },
+    "border_only": {
+      "balanced_accuracy": 0.25,
+      "macro_f1": 0.09992223950233281,
+      "macro_roc_auc_ovr": 0.6997745106726874
+    },
+    "centre_only": {
+      "balanced_accuracy": 0.6637069043525473,
+      "macro_f1": 0.6264499668230675,
+      "macro_roc_auc_ovr": 0.9290788326764896
+    }
+  },
+  "tumour_presence": {
+    "roc_auc": 0.9865879720166932,
+    "all_slices": {
+      "true_negatives": 238,
+      "false_positives": 19,
+      "false_negatives": 30,
+      "true_positives": 742,
+      "abstained_tumour": 0,
+      "abstained_no_tumour": 0,
+      "coverage": 1.0,
+      "sensitivity_accepted": 0.961139896373057,
+      "specificity_accepted": 0.9260700389105059
+    },
+    "screen_and_confidence": {
+      "true_negatives": 215,
+      "false_positives": 14,
+      "false_negatives": 16,
+      "true_positives": 643,
+      "abstained_tumour": 113,
+      "abstained_no_tumour": 28,
+      "coverage": 0.8629737609329446,
+      "sensitivity_accepted": 0.9757207890743551,
+      "specificity_accepted": 0.9388646288209607
+    }
+  }
+}
