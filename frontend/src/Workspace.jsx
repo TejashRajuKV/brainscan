@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Crosshair, Database, FlaskConical, ImageUp, Layers, ScanLine, X } from 'lucide-react';
 import illustration from './assets/brain-illustration.webp';
+import { DatasetLab, ModelLab } from './ResearchLabs.jsx';
+import { percent, requestResearch, useResearch } from './researchApi.js';
+import { downloadFile, predictionReport } from './predictionReport.js';
+import { cleanScan, predictionCsv } from './scanUpload.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const tabs = [
@@ -9,31 +13,70 @@ const tabs = [
   { id: 'datasets', label: 'Dataset Lab', icon: Database },
 ];
 
-const models = [
-  { name: 'Custom CNN', role: 'Baseline', description: 'Single-channel convolutional network trained on MRI slices.' },
-  { name: 'ResNet18', role: 'Transfer learning', description: 'ImageNet-pretrained residual network fine-tuned for MRI classification.' },
-  { name: 'MobileNetV2', role: 'Lightweight transfer learning', description: 'Compact pretrained network for accuracy and inference-cost comparisons.' },
-];
+const modelNames = { cnn: 'Custom CNN', resnet18: 'ResNet18', mobilenetv2: 'MobileNetV2' };
+const className = (label) => label === 'notumor' ? 'No tumour' : label;
 
-const datasets = [
-  { name: 'Figshare', track: 'Three-class track', classes: ['Glioma', 'Meningioma', 'Pituitary'], detail: 'Patient-level splits keep slices from the same patient together. Tumour masks support the Grad-CAM overlap study.' },
-  { name: 'Kaggle', track: 'Four-class track', classes: ['Glioma', 'Meningioma', 'Pituitary', 'No tumour'], detail: 'Duplicate groups keep exact and near-duplicate images together. Patient IDs are unavailable for this track.' },
-];
+function SelectiveMetrics({ result }) {
+  const metrics = result.selective_metrics;
+  if (!metrics) return null;
+  const risk = (accuracy) => percent(accuracy == null ? null : 1 - accuracy);
+  return <>
+    <p>Confidence threshold {percent(result.threshold)}. Across {metrics.n_test} held-out slices, the confidence rule accepted {percent(metrics.test_coverage)} with {risk(metrics.test_accepted_accuracy)} error among accepted predictions.</p>
+    {metrics.image_screen && <p>With image screening, coverage was {percent(metrics.image_screen.test_coverage)} and error among accepted predictions was {risk(metrics.image_screen.test_accepted_accuracy)}.</p>}
+  </>;
+}
+
+function ClassScores({ result }) {
+  return <ul className="class-scores">{result.classes.map((label, index) => (
+    <li key={label}><span>{className(label)}</span><strong>{percent(result.probabilities[index])}</strong></li>
+  ))}</ul>;
+}
+
+function TrustPanel({ screening }) {
+  return <details open>
+    <summary>How to trust this result</summary>
+    <p>Confidence is the score of the top class. When calibration is available, scores are adjusted using held-out validation slices. They can still be unreliable on unfamiliar images.</p>
+    <p>{screening ? 'The image screen checks similarity to reference slices and may miss unfamiliar images.' : 'An image screen is unavailable for this dataset.'} Low calibrated confidence causes the model to abstain.</p>
+    <p>Grad-CAM shows which image regions influenced the class score. It can highlight background and scan artefacts. Use this demo for research only.</p>
+  </details>;
+}
 
 function Analysis({ sample, setSample }) {
-  const [file, setFile] = useState(null);
+  const [scans, setScans] = useState([]);
+  const file = scans[0]?.blob;
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
-  const [model, setModel] = useState(models[0].name);
+  const { data: availableModels, error: modelError } = useResearch('/models');
+  const [selection, setSelection] = useState('');
+  const [result, setResult] = useState(null);
+  const [comparison, setComparison] = useState(null);
+  const [batch, setBatch] = useState([]);
+  const [overlay, setOverlay] = useState('');
+  const [pending, setPending] = useState('');
+  const modelKey = (entry) => `${entry.dataset_track}/${entry.model_id}`;
+  const chosen = availableModels?.find((entry) => modelKey(entry) === selection) ?? availableModels?.[0];
   const [overlaid, setOverlaid] = useState(true);
   const input = useRef(null);
   const uploadRequest = useRef(0);
+  const analysisRequest = useRef(null);
+
+  useEffect(() => () => analysisRequest.current?.abort(), []);
+
+  function clearResult() {
+    analysisRequest.current?.abort();
+    analysisRequest.current = null;
+    setResult(null);
+    setComparison(null);
+    setBatch([]);
+    setOverlay('');
+    setPending('');
+  }
 
   useEffect(() => {
     if (sample) {
       uploadRequest.current += 1;
-      setFile(null);
+      setScans([]);
       setError('');
       setOverlaid(true);
     }
@@ -49,34 +92,33 @@ function Analysis({ sample, setSample }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  async function selectFile(nextFile) {
-    if (!nextFile) return;
+  async function selectFiles(nextFiles) {
+    if (!nextFiles.length) return;
     const request = ++uploadRequest.current;
     setError('');
-
-    if (!['image/png', 'image/jpeg'].includes(nextFile.type)) {
-      setError('Choose a PNG or JPEG image.');
+    if (nextFiles.length > 20) {
+      setError('Choose up to 20 scans per batch.');
       return;
     }
-    if (nextFile.size > 10 * 1024 * 1024) {
-      setError('Choose an image under 10 MB.');
-      return;
-    }
-
     try {
-      const bitmap = await createImageBitmap(nextFile);
-      bitmap.close();
+      const cleaned = [];
+      for (const scan of nextFiles) {
+        cleaned.push({ name: scan.name, blob: await cleanScan(scan) });
+        if (request !== uploadRequest.current) return;
+      }
       if (request !== uploadRequest.current) return;
-      setFile(nextFile);
+      clearResult();
+      setScans(cleaned);
       setSample(false);
-    } catch {
-      if (request === uploadRequest.current) setError('This image could not be opened.');
+    } catch (error) {
+      if (request === uploadRequest.current) setError(error.message || 'This image could not be opened.');
     }
   }
 
   function openSample() {
     uploadRequest.current += 1;
-    setFile(null);
+    clearResult();
+    setScans([]);
     setError('');
     setOverlaid(true);
     setSample(true);
@@ -84,25 +126,85 @@ function Analysis({ sample, setSample }) {
 
   function clearPreview() {
     uploadRequest.current += 1;
-    setFile(null);
+    clearResult();
+    setScans([]);
     setSample(false);
     setError('');
   }
 
-  const image = sample ? illustration : preview;
+  async function analyze(method) {
+    if (!file || !chosen) return;
+    analysisRequest.current?.abort();
+    const controller = new AbortController();
+    analysisRequest.current = controller;
+    setPending(method);
+    setError('');
+    function send(path, blob, explanation) {
+      const data = new FormData();
+      data.set('file', blob, 'scan.png');
+      data.set('model_id', chosen.model_id);
+      data.set('dataset_track', chosen.dataset_track);
+      if (explanation) data.set('method', explanation);
+      return requestResearch(path, { method: 'POST', body: data, signal: controller.signal });
+    }
+    try {
+      if (method === 'batch') {
+        const rows = [];
+        for (const scan of scans) {
+          try {
+            rows.push({ ...(await send('/predict', scan.blob)), name: scan.name });
+          } catch (error) {
+            if (controller.signal.aborted) return;
+            rows.push({ name: scan.name, ...chosen, error: error.message });
+          }
+          if (analysisRequest.current !== controller) return;
+          setBatch([...rows]);
+        }
+        return;
+      }
+      if (method === 'report') {
+        const heatmap = result.abstained ? '' : overlay.split(',')[1]
+          || (await send('/explain', file, 'gradcam')).overlay_png_base64;
+        if (analysisRequest.current !== controller) return;
+        exportReport(chosen.dataset_track, [{ ...result, overlay_png_base64: heatmap }]);
+        return;
+      }
+      const response = await (method === 'predict' ? send('/predict', file)
+        : method === 'compare' ? send('/compare', file) : send('/explain', file, method));
+      if (analysisRequest.current !== controller) return;
+      if (method === 'predict') setResult(response);
+      else if (method === 'compare') setComparison(response);
+      else setOverlay(`data:image/png;base64,${response.overlay_png_base64}`);
+    } catch (error) {
+      if (analysisRequest.current === controller && !controller.signal.aborted) setError(error.message);
+    } finally {
+      if (analysisRequest.current === controller) setPending('');
+    }
+  }
+
+  function exportBatch() {
+    downloadFile(predictionCsv(batch), 'text/csv;charset=utf-8', 'brainscan-predictions.csv');
+  }
+
+  function exportReport(dataset, records) {
+    downloadFile(predictionReport(dataset, records), 'text/html;charset=utf-8', 'brainscan-research-report.html');
+  }
+
+  const image = sample ? illustration : overlay || preview;
 
   return (
     <div className="analysis-grid">
       <section className="analysis-controls" aria-labelledby="analysis-title">
         <h2 id="analysis-title">MRI Analysis</h2>
-        <p>Preview a local scan or explore an illustrative example.</p>
+        <p>Run a research model on a de-identified scan or open an illustrated example.</p>
         <input
           ref={input}
           type="file"
           accept="image/png,image/jpeg"
+          multiple
           hidden
           onChange={(event) => {
-            void selectFile(event.target.files?.[0]);
+            void selectFiles(Array.from(event.target.files ?? []));
             event.target.value = '';
           }}
         />
@@ -115,20 +217,60 @@ function Analysis({ sample, setSample }) {
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
-            void selectFile(event.dataTransfer.files[0]);
+            void selectFiles(Array.from(event.dataTransfer.files));
           }}
         >
           <ImageUp size={21} aria-hidden="true" />
-          <span><strong>Choose or drop a scan</strong><small>PNG or JPEG · up to 10 MB</small></span>
+          <span><strong>Choose or drop scans</strong><small>PNG or JPEG · 10 MB each · up to 20</small></span>
           <ArrowUpRight size={16} aria-hidden="true" />
         </button>
+        <p className="upload-privacy">Use de-identified images. This browser removes metadata before upload, and the demo does not retain scans.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="field">
           <label htmlFor="model">Model</label>
-          <select id="model" value={model} onChange={(event) => setModel(event.target.value)}>
-            {models.map(({ name }) => <option key={name}>{name}</option>)}
+          <select id="model" disabled={!chosen} value={chosen ? modelKey(chosen) : ''} onChange={(event) => {
+            clearResult();
+            setError('');
+            setSelection(event.target.value);
+          }}>
+            {!chosen && <option value="">{modelError || (availableModels ? 'No checkpoints installed' : 'Loading models…')}</option>}
+            {availableModels?.map((entry) => <option key={modelKey(entry)} value={modelKey(entry)}>
+              {modelNames[entry.model_id]} · {entry.dataset_track === 'figshare' ? 'Figshare' : 'Kaggle'}
+            </option>)}
           </select>
         </div>
+        {chosen?.image_screen && <p>Image screening is active for this dataset.</p>}
+        <div className="analysis-result">
+          <button className="text-button" type="button" disabled={scans.length !== 1 || !chosen || Boolean(pending)} onClick={() => void analyze('predict')}>
+            {pending === 'predict' ? 'Analyzing…' : 'Run model'}
+          </button>
+          <button className="text-button" type="button" disabled={scans.length !== 1 || !chosen || Boolean(pending)} onClick={() => void analyze('compare')}>
+            {pending === 'compare' ? 'Comparing…' : 'Compare models'}
+          </button>
+          {scans.length > 1 && <button className="text-button" type="button" disabled={!chosen || Boolean(pending)} onClick={() => { setBatch([]); void analyze('batch'); }}>
+            {pending === 'batch' ? `Analyzing ${batch.length} of ${scans.length}…` : `Run batch of ${scans.length}`}
+          </button>}
+          {batch.length > 0 && (
+            <div aria-live="polite">
+              <ul>{batch.map((row, index) => <li key={index}><span>{row.name}</span><span>{row.error || (row.abstained ? 'Model abstained' : `${className(row.predicted)} · ${percent(row.confidence)}`)}</span></li>)}</ul>
+              <button type="button" className="text-button" disabled={Boolean(pending)} onClick={exportBatch}>Export predictions as CSV</button>
+            </div>
+          )}
+          {result && (
+            <div aria-live="polite">
+              {result.abstained ? <p role="status">Model abstained. Its score was below the validation threshold.</p> : <>
+                <p>Model prediction <strong>{className(result.predicted)} · {percent(result.confidence)}</strong></p>
+                <p>{result.calibrated ? 'Calibrated probabilities' : 'Uncalibrated model scores'}</p>
+                <ClassScores result={result} />
+              </>}
+              <SelectiveMetrics result={result} />
+              <button className="text-button" type="button" disabled={Boolean(pending)} onClick={() => void analyze('report')}>
+                {pending === 'report' ? 'Preparing report…' : 'Download research report'}
+              </button>
+            </div>
+          )}
+        </div>
+        {(result || comparison) && <TrustPanel screening={chosen?.image_screen} />}
         <button className="text-button" type="button" onClick={openSample}>
           Load illustrative example <ArrowRight size={15} aria-hidden="true" />
         </button>
@@ -146,11 +288,17 @@ function Analysis({ sample, setSample }) {
         <div className="preview-body">
           {image ? (
             <>
-              <img className={sample && !overlaid ? 'grayscale' : undefined} src={image} alt={sample ? 'Illustrative axial brain scan' : 'Selected image preview'} />
+              <img className={sample && !overlaid ? 'grayscale' : undefined} src={image} alt={sample ? 'Illustrative axial brain scan' : overlay ? 'Selected scan with model attribution overlay' : 'Selected image preview'} />
               <div className="preview-caption">
-                <span aria-live="polite">{sample ? 'Illustration · no model output' : file?.name}</span>
+                <span aria-live="polite">{sample ? 'Illustration · no model output' : scans[0]?.name}</span>
                 {sample && (
                   <button className="overlay-button" type="button" aria-pressed={overlaid} onClick={() => setOverlaid(!overlaid)}>Show colour</button>
+                )}
+                {result && !result.abstained && (
+                  <button className="overlay-button" type="button" disabled={Boolean(pending)} aria-pressed={Boolean(overlay)}
+                    onClick={() => overlay ? setOverlay('') : void analyze('gradcam')}>
+                    {pending === 'gradcam' ? 'Generating…' : overlay ? 'Hide Grad-CAM' : 'Show Grad-CAM'}
+                  </button>
                 )}
               </div>
             </>
@@ -161,49 +309,39 @@ function Analysis({ sample, setSample }) {
             </div>
           )}
         </div>
-        <p className="preview-note" role="status">Model predictions will be available when the inference API is connected.</p>
+        <p className="preview-note">Research prototype · not for clinical use.</p>
       </section>
+      {comparison && (
+        <section className="model-comparison" aria-label="Side-by-side model outputs">
+          <h3>Same scan · {comparison.dataset_track === 'figshare' ? 'Figshare' : 'Kaggle'}</h3>
+          <div className="lab-cards">
+            {Object.entries(modelNames).map(([id, name]) => {
+              const record = comparison.models[id];
+              return <article key={id}>
+                <h4>{name}</h4>
+                {record?.abstained ? <p>Model abstained at the validation threshold.</p> : record ? <>
+                  <p>{className(record.predicted)} · {percent(record.confidence)}</p>
+                  <p>{record.calibrated ? 'Calibrated probabilities' : 'Uncalibrated scores'}</p>
+                  <ClassScores result={record} />
+                  <SelectiveMetrics result={record} />
+                  <img src={`data:image/png;base64,${record.overlay_png_base64}`} alt={`Grad-CAM for ${name}`} />
+                </> : <p>Checkpoint unavailable</p>}
+              </article>;
+            })}
+            {comparison.ensemble && <article>
+              <h4>Three-model average</h4>
+              <p>{className(comparison.ensemble.predicted)} · {percent(comparison.ensemble.confidence)}</p>
+              <ClassScores result={comparison.ensemble} />
+            </article>}
+          </div>
+          {!comparison.ensemble && <p>The average requires three available models and is withheld if any model abstains.</p>}
+          <button className="text-button" type="button" onClick={() => exportReport(comparison.dataset_track,
+            [...Object.values(comparison.models), ...(comparison.ensemble ? [comparison.ensemble] : [])])}>
+            Download comparison report
+          </button>
+        </section>
+      )}
     </div>
-  );
-}
-
-function ModelLab() {
-  return (
-    <section className="lab-content" aria-labelledby="model-lab-title">
-      <h2 id="model-lab-title">Model Lab</h2>
-      <p>Compare model performance on the same frozen splits once experiment results are available.</p>
-      <div className="lab-cards">
-        {models.map(({ name, role, description }) => (
-          <article key={name}>
-            <Layers size={21} aria-hidden="true" />
-            <p className="eyebrow">{role}</p>
-            <h3>{name}</h3>
-            <p>{description}</p>
-            <span className="pending">Awaiting experiment results</span>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function DatasetLab() {
-  return (
-    <section className="lab-content" aria-labelledby="dataset-lab-title">
-      <h2 id="dataset-lab-title">Dataset Lab</h2>
-      <p>Explore the two dataset tracks and how each limits leakage across splits.</p>
-      <div className="lab-cards dataset-cards">
-        {datasets.map(({ name, track, classes, detail }) => (
-          <article key={name}>
-            <Database size={21} aria-hidden="true" />
-            <p className="eyebrow">{track}</p>
-            <h3>{name}</h3>
-            <p>{detail}</p>
-            <ul className="class-list">{classes.map((label) => <li key={label}>{label}</li>)}</ul>
-          </article>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -235,7 +373,7 @@ export default function Workspace() {
           <a className="workspace-back" href="/"><ArrowLeft size={15} aria-hidden="true" /> Back to overview</a>
           <div className="workspace-heading">
             <h1 id="workspace-title">Research workspace</h1>
-            <p><FlaskConical size={15} aria-hidden="true" /> Frontend preview</p>
+            <p><FlaskConical size={15} aria-hidden="true" /> Research prototype · not for clinical use</p>
           </div>
           <div className="workspace-surface">
             <div className="tabs" role="tablist" aria-label="Research tools">
