@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Brain · hand-drawn animation</title>
+<style>
+  html,body{margin:0;height:100%;background:#fff;color:#1d1d24}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Segoe Print","Bradley Hand","Chalkboard SE","Comic Sans MS",cursive}
+  #stage{width:100%;max-width:1100px;padding:0 10px;box-sizing:border-box}
+  svg{width:100%;height:auto;display:block}
+  text{font-family:"Segoe Print","Bradley Hand","Chalkboard SE","Comic Sans MS",cursive;fill:#1d1d24}
+  .ink{fill:none;stroke:#1d1d24;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+  .thin{stroke-width:1.3}
+  .go .ink{animation:draw var(--t,1s) cubic-bezier(.45,.05,.35,1) forwards var(--d,0s)}
+  .fade{opacity:0}
+  .go .fade{animation:fi 1.1s ease forwards var(--d,0s)}
+  .wash{opacity:0;cursor:pointer;transition:filter .25s}
+  .go .wash{animation:fi 1.4s ease forwards var(--d,0s)}
+  .wash:hover{filter:saturate(1.9) brightness(.94)}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  @keyframes fi{to{opacity:1}}
+  #info{min-height:44px;text-align:center;font-size:15px;padding:0 16px;max-width:760px;line-height:1.6}
+  #info b{color:#e0483f}
+  button{font:inherit;font-size:14px;color:#1d1d24;background:#ffe08a;border:2px solid #1d1d24;border-radius:255px 15px 225px 15px/15px 225px 15px 255px;padding:6px 20px;margin:6px 0 14px;cursor:pointer;box-shadow:3px 3px 0 #1d1d24}
+  button:hover{transform:translate(1px,1px);box-shadow:2px 2px 0 #1d1d24}
+  @media (prefers-reduced-motion:reduce){.go .ink,.go .fade,.go .wash{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div id="stage">
+<svg id="svg" viewBox="0 0 900 520" role="img" aria-label="A hand-drawn side view of the brain that draws itself in ink, washes its lobes in colour, labels them, and then shows neurons firing">
+  <defs>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence id="turb" type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed="3"/>
+      <feDisplacementMap in="SourceGraphic" scale="2.6"/>
+    </filter>
+    <clipPath id="cc"><path id="cerClip"/></clipPath>
+  </defs>
+  <rect width="900" height="520" fill="#fff"/>
+  <g id="brainG">
+    <g filter="url(#rough)" id="base"></g>
+    <g clip-path="url(#cc)" id="washes"></g>
+    <g filter="url(#rough)" id="lines"></g>
+    <g id="net"></g>
+    <g id="pulses"></g>
+    <g id="labels"></g>
+  </g>
+  <text x="40" y="62" font-size="38" font-weight="bold" class="fade" style="--d:.2s">The Brain</text>
+  <text x="42" y="88" font-size="14" class="fade" style="--d:.7s;fill:#626877">hand-drawn, lobe by lobe · hover a lobe</text>
+</svg>
+</div>
+<div id="info">Hover a lobe to see what it does.</div>
+<button id="again" type="button">↻ Draw it again</button>
+
+<script>
+(()=>{
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById("svg"),$=id=>document.getElementById(id);
+const mk=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e;};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+let s=14;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280;};
+const ink=(p,d,delay,dur,thin,fill)=>{const e=mk("path",{d,class:"ink"+(thin?" thin":""),pathLength:1},p);e.style.setProperty("--d",delay+"s");e.style.setProperty("--t",dur+"s");if(fill)e.style.fill=fill;return e;};
+const base=$("base"),lines=$("lines"),washes=$("washes"),net=$("net"),pulses=$("pulses"),labels=$("labels");
+
+// ---- outlines
+const CER="M190,262 C176,190 228,118 330,92 C430,66 560,72 650,128 C716,170 742,248 712,304 C700,332 668,346 636,346 C604,346 590,334 566,346 C530,368 470,376 420,366 C380,358 350,346 322,342 C290,338 262,328 238,306 C210,296 194,282 190,262 Z";
+const CBL="M560,352 C600,374 682,382 702,350 C718,368 692,414 630,420 C580,424 540,402 536,374 Z";
+const STEM="M470,372 C462,412 466,442 478,474 L514,474 C522,442 524,406 520,372";
+$("cerClip").setAttribute("d",CER);
+ink(base,STEM,3.4,1.6,false,"#ececf2");
+ink(base,CBL,3,1.8,false,"#cfe3ff");
+const cer=ink(base,CER,.4,2.8,false,"#fff");
+for(let i=0;i<9;i++){const y=366+i*6.2,x1=548+i*2,x2=700-i*4;ink(lines,`M${x1},${y} Q${(x1+x2)/2},${y+10} ${x2},${y-2}`,4.2+i*.08,1,true);}
+// big fissures and sulci
+ink(lines,"M318,300 C380,296 460,290 560,250",1.8,1.8);
+ink(lines,"M470,92 C478,150 452,200 438,252",2.2,1.6);
+ink(lines,"M640,135 C620,190 630,240 660,300",2.6,1.5);
+// cortex squiggles (wavy gyri), kept inside the cerebrum
+const inside=(x,y)=>cer.isPointInFill(new DOMPoint(x,y));
+let made=0,tries=0;
+while(made<40&&tries<900){tries++;
+  let x=200+rnd()*520,y=90+rnd()*270;if(!inside(x,y))continue;
+  let a=rnd()*6.28,d=`M${x.toFixed(1)},${y.toFixed(1)}`,ok=true;
+  for(let k=0;k<3;k++){a+=(rnd()-.5)*1.6;const L=18+rnd()*16,nx=x+Math.cos(a)*L,ny=y+Math.sin(a)*L,cx=(x+nx)/2+Math.cos(a+1.57)*(8+rnd()*8)*(k%2?1:-1),cy=(y+ny)/2+Math.sin(a+1.57)*(8+rnd()*8)*(k%2?1:-1);
+    if(!inside(nx,ny)||!inside(cx,cy)){ok=false;break;}d+=` Q${cx.toFixed(1)},${cy.toFixed(1)} ${nx.toFixed(1)},${ny.toFixed(1)}`;x=nx;y=ny;}
+  if(ok){ink(lines,d,2.8+made*.05,1.3,true);made++;}}
+
+// ---- lobe washes (clipped to the cerebrum)
+const LOBES=[
+ {id:"frontal",c:"#ffd6c4",pts:"170,50 472,50 476,120 452,200 436,255 330,298 318,345 170,345",n:"Frontal lobe",sub:"planning · movement",lx:70,ly:150,tx:250,ty:190,anchor:"start",info:"<b>Frontal lobe</b>: planning, decisions, speech and voluntary movement."},
+ {id:"parietal",c:"#ffe9a8",pts:"472,50 660,50 640,135 630,200 655,296 560,250 436,255 452,200 478,120",n:"Parietal lobe",sub:"touch · space",lx:520,ly:36,tx:548,ty:120,anchor:"start",info:"<b>Parietal lobe</b>: touch, body position and our sense of space."},
+ {id:"occipital",c:"#e3d6ff",pts:"640,135 770,100 770,370 660,300 630,200",n:"Occipital lobe",sub:"vision",lx:760,ly:196,tx:704,ty:206,anchor:"start",info:"<b>Occipital lobe</b>: the visual centre, turning signals from the eyes into images."},
+ {id:"temporal",c:"#c7efe3",pts:"318,300 380,296 460,290 560,250 655,296 660,390 300,390",n:"Temporal lobe",sub:"hearing · memory",lx:70,ly:392,tx:360,ty:340,anchor:"start",info:"<b>Temporal lobe</b>: hearing, language understanding and memory."}];
+LOBES.forEach((L,i)=>{const p=mk("polygon",{points:L.pts,fill:L.c,class:"wash","data-i":i},washes);p.style.setProperty("--d",(5.4+i*.35)+"s");
+  p.addEventListener("mouseenter",()=>$("info").innerHTML=L.info);p.addEventListener("mouseleave",()=>$("info").textContent="Hover a lobe to see what it does.");});
+// re-draw lobe outlines on top so washes sit under the ink
+// ---- labels with leader lines
+const LAB=[...LOBES,
+ {n:"Cerebellum",sub:"balance · coordination",lx:700,ly:456,tx:650,ty:404,anchor:"start",info:"<b>Cerebellum</b>: balance, posture and fine coordination of movement."},
+ {n:"Brainstem",sub:"breathing · heartbeat",lx:210,ly:470,tx:466,ty:446,anchor:"start",info:"<b>Brainstem</b>: connects brain and spinal cord and keeps breathing and heartbeat going."}];
+LAB.forEach((L,i)=>{const d=6.6+i*.35,g=mk("g",{class:"fade"},labels);g.style.setProperty("--d",d+"s");
+  const ex=L.anchor==="start"&&L.lx<L.tx?L.lx+ (L.n.length*9.5):L.lx;
+  mk("path",{d:`M${L.lx<L.tx?ex+6:L.lx-6},${L.ly-6} Q${(ex+L.tx)/2},${(L.ly+L.ty)/2-14} ${L.tx},${L.ty}`,fill:"none",stroke:"#1d1d24","stroke-width":1.6,"stroke-linecap":"round","stroke-dasharray":"3 4"},g);
+  mk("circle",{cx:L.tx,cy:L.ty,r:3.4,fill:"#1d1d24"},g);
+  mk("text",{x:L.lx,y:L.ly,"font-size":17,"font-weight":"bold"},g).textContent=L.n;
+  mk("text",{x:L.lx,y:L.ly+18,"font-size":12.5,style:"fill:#626877"},g).textContent=L.sub;});
+
+// ---- neurons: nodes inside the cerebrum + connections
+const N=[];tries=0;
+while(N.length<34&&tries<4000){tries++;const x=215+rnd()*500,y=100+rnd()*250;if(!inside(x,y)||!inside(x+10,y)||!inside(x-10,y)||!inside(x,y+10)||!inside(x,y-10))continue;if(N.some(p=>Math.hypot(p.x-x,p.y-y)<44))continue;N.push({x,y,adj:[],el:null,flash:0});}
+const E=[],seen=new Set();
+N.forEach((a,i)=>{const near=N.map((b,j)=>({j,d:Math.hypot(a.x-b.x,a.y-b.y)})).filter(o=>o.j!==i).sort((p,q)=>p.d-q.d).slice(0,3);
+  near.forEach(o=>{const k=Math.min(i,o.j)+"-"+Math.max(i,o.j);if(seen.has(k))return;seen.add(k);const b=N[o.j],mx=(a.x+b.x)/2+(rnd()-.5)*18,my=(a.y+b.y)/2+(rnd()-.5)*18;
+    const e={a:i,b:o.j,mx,my,len:o.d};E.push(e);a.adj.push(E.length-1);b.adj.push(E.length-1);});});
+const netG=mk("g",{class:"fade"},net);netG.style.setProperty("--d","8.4s");
+E.forEach(e=>{e.el=mk("path",{d:`M${N[e.a].x},${N[e.a].y} Q${e.mx},${e.my} ${N[e.b].x},${N[e.b].y}`,fill:"none",stroke:"#8d93a6","stroke-width":1.1,opacity:.55},netG);});
+N.forEach(n=>{n.halo=mk("circle",{cx:n.x,cy:n.y,r:9,fill:"#ff7a59",opacity:0},netG);n.el=mk("circle",{cx:n.x,cy:n.y,r:4.2,fill:"#fff",stroke:"#1d1d24","stroke-width":1.8},netG);});
+const bez=(e,t,rev)=>{const A=N[rev?e.b:e.a],B=N[rev?e.a:e.b],u=1-t;return[u*u*A.x+2*u*t*e.mx+t*t*B.x,u*u*A.y+2*u*t*e.my+t*t*B.y];};
+const act=[];
+function fire(ni,depth){const n=N[ni];n.flash=performance.now();if(depth<=0)return;
+  const opts=n.adj.slice().sort(()=>rnd()-.5).slice(0,1+(rnd()<.45?1:0));
+  opts.forEach(ei=>{const e=E[ei];const rev=e.b===ni;const c=mk("circle",{r:4.6,fill:"#ff7a59",stroke:"#fff","stroke-width":1.4},pulses);act.push({e,rev,c,t0:performance.now(),dur:380+e.len*5,to:rev?e.a:e.b,depth:depth-1});});}
+let nextSpark=0;
+function loop(now){
+  if(now-T0>9000&&now>nextSpark){nextSpark=now+520+rnd()*500;fire(Math.floor(rnd()*N.length),4);}
+  for(let i=act.length-1;i>=0;i--){const p=act[i],t=(now-p.t0)/p.dur;if(t>=1){p.c.remove();act.splice(i,1);fire(p.to,p.depth);continue;}const[x,y]=bez(p.e,t,p.rev);p.c.setAttribute("cx",x);p.c.setAttribute("cy",y);}
+  N.forEach(n=>{const k=clamp(1-(now-n.flash)/700,0,1);n.halo.setAttribute("opacity",k*.7);n.halo.setAttribute("r",9+(1-k)*10);n.el.setAttribute("fill",k>.4?"#ffe08a":"#fff");});
+  $("brainG").setAttribute("transform",`translate(450 260) scale(${1+Math.sin(now/1500)*.006}) translate(-450 -260)`);
+  requestAnimationFrame(loop);}
+let T0=performance.now();
+
+// pencil "boil"
+setInterval(()=>$("turb").setAttribute("seed",[3,7,11][Math.floor(performance.now()/150)%3]),150);
+// start / replay
+function start(){svg.classList.remove("go");void svg.getBoundingClientRect();svg.classList.add("go");T0=performance.now();act.forEach(p=>p.c.remove());act.length=0;}
+$("again").onclick=start;
+start();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

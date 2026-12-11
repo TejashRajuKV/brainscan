@@ -1,14 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import DecodeText from './DecodeText.jsx';
-import scan from './assets/brain-illustration.webp';
-import film from './assets/mri-film-illustration.webp';
-import suite from './assets/mri-suite.webp';
-import stack from './assets/mri-slice-stack.webp';
+import scan from './assets/gallery-model-focus.webp';
+import film from './assets/gallery-scan-audit.webp';
+import suite from './assets/gallery-mri-suite.webp';
+import stack from './assets/gallery-slice-stack.webp';
 
 const illustrations = [
-  { title: 'MRI suite', image: suite, alt: 'MRI scanner and patient bed in a dark suite' },
-  { title: 'Scan audit', image: film, alt: 'Four axial MRI slices arranged on a film sheet' },
+  { title: 'MRI suite', image: suite, alt: 'Ivory MRI scanner and patient bed with pale lavender accents' },
+  { title: 'Scan audit', image: film, alt: 'Two similar axial MRI scans side by side on translucent sheets' },
   { title: 'Slice stack', image: stack, alt: 'Separate axial MRI planes suspended above one another' },
   { title: 'Model focus', image: scan, alt: 'Axial MRI illustration with a region highlighted in colour' },
 ];
@@ -57,7 +57,7 @@ export default function ResearchGallery() {
   }
 
   return (
-    <section className="research-gallery" aria-labelledby="gallery-title">
+    <section id="gallery" className="research-gallery" aria-labelledby="gallery-title">
       <div className="gallery-heading shell" data-reveal>
         <h2 id="gallery-title"><DecodeText text="From scan to explanation." /></h2>
         <div className="gallery-controls">
