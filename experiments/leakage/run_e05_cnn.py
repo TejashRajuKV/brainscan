@@ -187,12 +187,20 @@ def main() -> None:
     parser.add_argument("--aggregate-only", action="store_true", help="Only aggregate existing results/metrics/*.json.")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--dataset", choices=("figshare", "kaggle"), help="Train only the selected dataset.")
-    parser.add_argument("--resume", action="store_true", help="Skip completed runs that match the config and split.")
+    parser.add_argument("--split-tag", choices=tuple(dict.fromkeys(spec[2] for spec in E05_RUN_SPECS)),
+                        help="Train only the selected evaluation regime.")
+    parser.add_argument("--fold", type=int, help="Train only the selected fold.")
+    parser.add_argument("--seed", type=int, help="Train only the selected configured seed.")
+    parser.add_argument("--resume", action="store_true", help="Skip verified runs and resume saved training epochs.")
     args = parser.parse_args()
 
     cfg = json.loads(json.dumps(load_config(args.config)))
     if args.run:
         seeds = [int(s) for s in cfg["training"]["seeds"]]
+        if args.seed is not None:
+            if args.seed not in seeds:
+                parser.error("--seed must be one of the configured training seeds.")
+            seeds = [args.seed]
         root = get_project_root()
         results_dir = resolve_path(cfg["paths"]["results_dir"], root)
         manifests_dir = resolve_path(cfg["paths"]["manifests_dir"], root)
@@ -200,11 +208,19 @@ def main() -> None:
         for name, digest in frozen_hashes.items():
             if sha256_file(manifests_dir / name) != digest:
                 parser.error(f"Frozen split checksum mismatch: {name}. Restore the tracked file before running.")
-        for dataset_name, split_file, tag, folds in E05_RUN_SPECS:
-            if args.dataset and dataset_name != args.dataset:
-                continue
+        specs = [
+            spec for spec in E05_RUN_SPECS
+            if (args.dataset is None or spec[0] == args.dataset)
+            and (args.split_tag is None or spec[2] == args.split_tag)
+            and (args.fold is None or args.fold in spec[3])
+        ]
+        if not specs:
+            parser.error("The dataset, split tag, and fold do not identify an evaluation run.")
+        for dataset_name, split_file, tag, folds in specs:
             split_digest = sha256_file(root / split_file)
             for fold in folds:
+                if args.fold is not None and fold != args.fold:
+                    continue
                 for seed in seeds:
                     run_id = f"{dataset_name}_cnn_{tag}_s{seed}_f{fold}"
                     if args.resume and _read_completed_run(results_dir, run_id, cfg, split_digest) is not None:
@@ -218,6 +234,8 @@ def main() -> None:
                         seed=seed,
                         device_arg=args.device,
                         out_dir=results_dir,
+                        checkpoint_dir=cfg["paths"]["checkpoints_dir"],
+                        resume_training=args.resume,
                     )
     aggregate_e05_results(cfg["paths"]["results_dir"], args.config)
 

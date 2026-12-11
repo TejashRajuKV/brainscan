@@ -1,0 +1,4 @@
+feature_set,accuracy,balanced_accuracy,macro_f1,macro_roc_auc_ovr
+all_metadata,0.70748299,0.70766974,0.70280406,0.87850193
+dimensions_and_file_size,0.59378037,0.59418454,0.57099007,0.81697220
+intensity_and_border,0.64237123,0.64251727,0.64027024,0.82026909

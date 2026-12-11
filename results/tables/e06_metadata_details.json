@@ -1,0 +1,144 @@
+{
+  "dataset": "kaggle",
+  "split": "splits_kaggle_grouped.csv",
+  "split_sha256": "2f42ab5f54cc8164285d7e9cb5ddf9f13b64923eba4e9b52b108f30f939a0755",
+  "image_stats_sha256": "c66edb4573a72f0576b5c97f3a3d4cdfd2af0a84e48da482325167028d22da80",
+  "sklearn": "1.8.0",
+  "fold": 0,
+  "train_count": 5142,
+  "test_count": 1029,
+  "class_order": [
+    "glioma",
+    "meningioma",
+    "notumor",
+    "pituitary"
+  ],
+  "chance_balanced_accuracy": 0.25,
+  "chance_roc_auc": 0.5,
+  "feature_sets": {
+    "all_metadata": {
+      "features": [
+        "width",
+        "height",
+        "aspect_ratio",
+        "file_size",
+        "pixel_mean",
+        "pixel_std",
+        "border_mean",
+        "border_std"
+      ],
+      "confusion_matrix": [
+        [
+          177,
+          36,
+          8,
+          36
+        ],
+        [
+          54,
+          133,
+          40,
+          31
+        ],
+        [
+          10,
+          14,
+          218,
+          15
+        ],
+        [
+          25,
+          21,
+          11,
+          200
+        ]
+      ],
+      "recall": {
+        "glioma": 0.688715953307393,
+        "meningioma": 0.5155038759689923,
+        "notumor": 0.8482490272373541,
+        "pituitary": 0.7782101167315175
+      }
+    },
+    "dimensions_and_file_size": {
+      "features": [
+        "width",
+        "height",
+        "aspect_ratio",
+        "file_size"
+      ],
+      "confusion_matrix": [
+        [
+          185,
+          41,
+          10,
+          21
+        ],
+        [
+          113,
+          46,
+          38,
+          61
+        ],
+        [
+          6,
+          10,
+          206,
+          35
+        ],
+        [
+          19,
+          49,
+          15,
+          174
+        ]
+      ],
+      "recall": {
+        "glioma": 0.7198443579766537,
+        "meningioma": 0.17829457364341086,
+        "notumor": 0.8015564202334631,
+        "pituitary": 0.6770428015564203
+      }
+    },
+    "intensity_and_border": {
+      "features": [
+        "pixel_mean",
+        "pixel_std",
+        "border_mean",
+        "border_std"
+      ],
+      "confusion_matrix": [
+        [
+          176,
+          34,
+          4,
+          43
+        ],
+        [
+          58,
+          127,
+          41,
+          32
+        ],
+        [
+          33,
+          26,
+          161,
+          37
+        ],
+        [
+          26,
+          32,
+          2,
+          197
+        ]
+      ],
+      "recall": {
+        "glioma": 0.6848249027237354,
+        "meningioma": 0.49224806201550386,
+        "notumor": 0.6264591439688716,
+        "pituitary": 0.7665369649805448
+      }
+    }
+  }
+}

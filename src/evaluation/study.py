@@ -41,7 +41,9 @@ class StudyCheckpoint(NamedTuple):
     normalize: Callable[[torch.Tensor], torch.Tensor]
 
 
-def load_study_checkpoint(checkpoint: str | Path, device: torch.device) -> StudyCheckpoint:
+def load_study_checkpoint(
+    checkpoint: str | Path, device: torch.device, *, cache_dir: str | Path | None = None,
+) -> StudyCheckpoint:
     state = torch.load(resolve_path(checkpoint), map_location="cpu", weights_only=True)
     config = state["config"]
     path, digest = frozen_split(state["split_file"])
@@ -51,7 +53,7 @@ def load_study_checkpoint(checkpoint: str | Path, device: torch.device) -> Study
     model.load_state_dict(state["state_dict"])
     test = BrainMRIDataset(
         MANIFESTS / "dataset_manifest.csv", path, "test", fold=state["fold"],
-        dataset_filter=state["dataset"], cache_dir=config["paths"]["cache_224"],
+        dataset_filter=state["dataset"], cache_dir=cache_dir if cache_dir is not None else config["paths"]["cache_224"],
         image_size=config["preprocessing"]["image_size"],
         percentile=config["preprocessing"]["figshare_percentile"],
     )

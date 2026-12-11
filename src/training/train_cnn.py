@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import platform
 from pathlib import Path
+from time import perf_counter
 from typing import Any, cast
 
 import numpy as np
@@ -346,7 +348,7 @@ def train_and_evaluate(
         if recovered["identity"] != identity:
             raise ValueError(f"Saved training settings differ from this run: {latest_path}")
 
-    model = build_classifier(mcfg, num_classes, pretrained=recovered is None).to(device)
+    model = build_classifier(mcfg, num_classes, pretrained=recovered is None and tcfg.get("pretrained", True)).to(device)
     head = transfer_head(model) if head_epochs else None
 
     def configure_optimizer(train_head: bool):
@@ -397,6 +399,7 @@ def train_and_evaluate(
             no_improve = 0
 
         frozen_head = head if epoch <= head_epochs else None
+        epoch_start = perf_counter()
         tr_loss, tr_f1, _, _, _ = run_epoch(
             model, train_loader, loss_fn, device, optimizer=optimizer, scaler=scaler, frozen_head=frozen_head,
         )
@@ -411,6 +414,7 @@ def train_and_evaluate(
                 "train_macro_f1": tr_f1,
                 "val_loss": val_loss,
                 "val_macro_f1": val_f1,
+                "train_validation_seconds": perf_counter() - epoch_start,
             }
         )
         print(
@@ -525,6 +529,14 @@ def train_and_evaluate(
         "seed": int(seed),
         "device": str(device),
         "environment": get_env_metadata(),
+        "training_compute": {
+            "hardware": torch.cuda.get_device_name(device) if device.type == "cuda" else platform.processor(),
+            "epochs_completed": len(history),
+            "elapsed_train_validation_seconds": (
+                sum(item["train_validation_seconds"] for item in history)
+                if all("train_validation_seconds" in item for item in history) else None
+            ),
+        },
         "config": cfg,
         "norm_stats_train_only": {"mean": mean, "std": std},
         "class_names": class_names,
