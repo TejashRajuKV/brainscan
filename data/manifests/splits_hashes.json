@@ -8,5 +8,6 @@
   "splits_kaggle_official.csv": "d10d7eb4f87da0504fa3b55d8fb85171376535a8889563f89933a9066706d5cc",
   "kaggle_official_removed_test.csv": "d723966182ea72cc0c5f65582349ba32807db0749258ad76d1bfc63a36b62097",
   "splits_figshare_patient_reviewed.csv": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
-  "splits_figshare_patient_reviewed_demo.csv": "b998f16829e21e3ecccef04ee60540ea161fdf632db38e90470c82f43feba31f"
+  "splits_figshare_patient_reviewed_demo.csv": "b998f16829e21e3ecccef04ee60540ea161fdf632db38e90470c82f43feba31f",
+  "splits_kaggle_linked.csv": "70d3698c8d4d3146b1b57fbd1309b649f2ffb600cec2171c099f43f9743953d1"
 }

@@ -24,6 +24,7 @@ from sklearn.metrics import (
 from torch.utils.data import DataLoader
 
 from src.data.dataset import BrainMRIDataset
+from src.data.kaggle_linked import NAME as LINKED_SPLIT, validate_linked_split
 from src.data.preprocessing import build_transforms, get_or_compute_norm_stats
 from src.models.classifiers import build_classifier, transfer_head
 from src.models.cnn import benchmark_latency_ms, build_custom_cnn, count_parameters
@@ -272,6 +273,10 @@ def train_and_evaluate(
     manifests_dir = resolve_path(cfg["paths"]["manifests_dir"], root)
     manifest_path = manifests_dir / "dataset_manifest.csv"
     split_path = resolve_path(split_file, root)
+    if split_path.name == LINKED_SPLIT:
+        if dataset_name != "kaggle" or fold != 0:
+            raise ValueError("Linked split requires Kaggle fold 0")
+        validate_linked_split(manifests_dir, split_path)
     out_root = ensure_dir(resolve_path(out_dir, root))
     ckpt_root = ensure_dir(resolve_path(checkpoint_dir, root))
 

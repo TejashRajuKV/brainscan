@@ -85,3 +85,34 @@ def test_kaggle_official_clean_test_has_no_train_twin() -> None:
     assert train_val_groups.isdisjoint(test_groups), "Official clean test shares group_id with train/val!"
     assert (merged[merged["split"] == "test"]["orig_split"] == "Testing").all()
     assert (merged[merged["split"].isin(["train", "val"])]["orig_split"] == "Training").all()
+
+
+def test_linked_kaggle_split_matches_audit():
+    from src.data.kaggle_linked import NAME, validate_linked_split
+
+    root, _, _ = _manifest_and_hashes()
+    folder = root / "data/manifests"
+    report = validate_linked_split(folder, folder / NAME)
+    assert report == read_json(root / "results/tables/kaggle_linked_audit.json")["linked"]
+    assert report["crossing_candidate_patient_ids"] == report["crossing_duplicate_groups"] == 0
+
+
+def test_links_propagate_through_duplicates_and_ambiguous_matches():
+    from src.data.kaggle_linked import linked_groups
+
+    images = pd.DataFrame({
+        "image_id": list("abcdef"),
+        "group_id": list("aacdef"),
+        "sha256": list("abcdef"),
+        "phash": list("abcdef"),
+        "dhash": list("abcdde"),
+    })
+    links = pd.DataFrame({
+        "kaggle_image_id": list("bccd"),
+        "figshare_patient_id": ["MR123A", "MR123B", "456", "456"],
+    })
+    groups = linked_groups(images, links)
+    assert groups.iloc[:5].nunique() == 1
+    assert groups.iloc[5] != groups.iloc[0]
+    with pytest.raises(ValueError, match="inconsistent"):
+        linked_groups(images, links.assign(kaggle_image_id="missing"))
