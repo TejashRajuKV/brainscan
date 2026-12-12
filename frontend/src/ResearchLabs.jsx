@@ -4,6 +4,36 @@ import './researchLabs.css';
 
 const displayModel = { cnn: 'Custom CNN', custom_cnn: 'Custom CNN', resnet18: 'ResNet18', mobilenetv2: 'MobileNetV2', ensemble: 'Three-model average' };
 const meanWithSpread = (value, sd) => sd == null ? percent(value) : `${percent(value)} ± ${percent(sd)}`;
+const count = (value) => value == null ? '—' : value.toLocaleString();
+const points = (value) => value == null ? '—' : `${value > 0 ? '+' : ''}${(value * 100).toFixed(2)} pp`;
+const e05Score = (value) => value == null ? '—' : `${(value * 100).toFixed(2)}%`;
+
+function LeakageComparison({ row, dataset }) {
+  if (!row) return null;
+  const metrics = [
+    ['Accuracy', row.clean_acc_mean, row.leaky_acc_mean, row.delta_acc],
+    ['Macro-F1', row.clean_macro_f1_mean, row.leaky_macro_f1_mean, row.delta_macro_f1],
+  ];
+  return (
+    <section aria-labelledby="e05-title">
+      <h3 id="e05-title">E05 · Custom CNN split comparison</h3>
+      <p>Image-level splitting can put related scans in different partitions. The two split methods can also hold out different images. Changes shown are image-level minus grouped.</p>
+      <div className="research-table"><table>
+        <thead><tr><th scope="col">Metric</th><th scope="col">{dataset === 'figshare' ? 'Patient-grouped' : 'Duplicate-grouped'}</th><th scope="col">Image-level</th><th scope="col">Change</th></tr></thead>
+        <tbody>{metrics.map(([label, grouped, image, delta]) => <tr key={label}>
+          <th scope="row">{label}</th><td>{e05Score(grouped)}</td><td>{e05Score(image)}</td><td>{points(delta)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <div className="research-table"><table>
+        <thead><tr><th scope="col">Class</th><th scope="col">F1 change</th></tr></thead>
+        <tbody>{[['Glioma', row.delta_f1_glioma], ['Meningioma', row.delta_f1_meningioma], ['Pituitary', row.delta_f1_pituitary], ['No tumour', row.delta_f1_notumor]]
+          .filter(([, delta]) => delta != null).map(([label, delta]) => <tr key={label}>
+            <th scope="row">{label}</th><td>{points(delta)}</td>
+          </tr>)}</tbody>
+      </table></div>
+    </section>
+  );
+}
 
 function TrainingCurves({ curves }) {
   const [selected, setSelected] = useState(0);
@@ -36,6 +66,59 @@ function TrainingCurves({ curves }) {
   );
 }
 
+function ResNetSplitComparison({ metrics }) {
+  const labels = { accuracy: 'Accuracy', macro_f1: 'Macro-F1', f1_glioma: 'Glioma F1', f1_meningioma: 'Meningioma F1', f1_pituitary: 'Pituitary F1' };
+  return (
+    <section aria-labelledby="resnet-split-title">
+      <h3 id="resnet-split-title">E05 · ResNet18 split comparison</h3>
+      <p>{metrics[0].pairs} matched fold and seed pairs on Figshare. Each split method can hold out different slices.</p>
+      <div className="research-table"><table>
+        <thead><tr><th scope="col">Metric</th><th scope="col">Patient-grouped</th><th scope="col">Image-level</th><th scope="col">Change</th></tr></thead>
+        <tbody>{metrics.map((row) => <tr key={row.metric}>
+          <th scope="row">{labels[row.metric]}</th><td>{e05Score(row.grouped)}</td><td>{e05Score(row.image_level)}</td><td>{points(row.delta)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>
+  );
+}
+
+function ReliabilityEvidence({ figures, failureExamples, classIntervals }) {
+  return (
+    <section aria-labelledby="reliability-title">
+      <h3 id="reliability-title">Reliability</h3>
+      <p>Risk–coverage curves show how errors among accepted predictions change as the model abstains more often. The robustness curves show sensitivity to changes such as blur.</p>
+      <div className="research-figures">
+        {figures.map(({ path, label }) => (
+          <figure key={path}>
+            <a href={apiPath(path)} aria-label={`Open chart for ${label}`}><img src={apiPath(path)} alt={label} loading="lazy" /></a>
+            <figcaption>{label}</figcaption>
+          </figure>
+        ))}
+      </div>
+      {classIntervals.length > 0 && <>
+        <h4>Figshare demo checkpoints by tumour class</h4>
+        <p>Held-out slice F1 with 95% intervals from resampling patient groups. Fold 0, seed 42.</p>
+        <div className="research-table"><table>
+          <thead><tr><th scope="col">Model</th><th scope="col">Class</th><th scope="col">Slices</th><th scope="col">F1</th><th scope="col">95% interval</th></tr></thead>
+          <tbody>{classIntervals.map((row) => <tr key={`${row.model}/${row.class}`}>
+            <th scope="row">{displayModel[row.model]}</th><td>{row.class}</td><td>{row.support}</td>
+            <td>{e05Score(row.f1)}</td><td>{e05Score(row.f1_ci_low)} to {e05Score(row.f1_ci_high)}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </>}
+      {failureExamples.length > 0 && <>
+        <h4>Confident mistakes on Figshare</h4>
+        <div className="research-figures">{failureExamples.map(({ path, model }) => (
+          <figure key={model}>
+            <a href={apiPath(path)}><img src={apiPath(path)} alt={`${displayModel[model]} misclassification with MRI and attribution maps`} loading="lazy" /></a>
+            <figcaption>{displayModel[model]}</figcaption>
+          </figure>
+        ))}</div>
+      </>}
+    </section>
+  );
+}
+
 export function ModelLab() {
   const { data, error } = useResearch('/results/summary');
   const [dataset, setDataset] = useState('figshare');
@@ -57,22 +140,26 @@ export function ModelLab() {
         <>
           <div className="research-table">
             <table>
-              <thead><tr><th scope="col">Model</th><th scope="col">Runs</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th></tr></thead>
+              <thead><tr><th scope="col">Model</th><th scope="col">Runs</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th><th scope="col">Balanced accuracy</th><th scope="col"><abbr title="Expected calibration error">ECE</abbr></th></tr></thead>
               <tbody>{rows.map((row) => (
                 <tr key={row.model}>
                   <th scope="row">{displayModel[row.model]}</th><td>{row.runs}</td>
                   <td>{meanWithSpread(row.accuracy, row.accuracy_sd)}</td>
                   <td>{meanWithSpread(row.macro_f1, row.macro_f1_sd)}</td>
+                  <td>{meanWithSpread(row.balanced_accuracy, row.balanced_accuracy_sd)}</td>
+                  <td>{meanWithSpread(row.ece_15, row.ece_15_sd)}</td>
                 </tr>
               ))}
                 {pilotEnsembles.map((row) => <tr key={`pilot/${row.fold}/${row.seed}`}>
                   <th scope="row">Three-model average · pilot fold {row.fold}, seed {row.seed}</th>
-                  <td>1</td><td>{percent(row.accuracy)}</td><td>{percent(row.macro_f1)}</td>
+                  <td>1</td><td>{percent(row.accuracy)}</td><td>{percent(row.macro_f1)}</td><td>—</td><td>—</td>
                 </tr>)}
               </tbody>
             </table>
           </div>
           {pilotEnsembles.length > 0 && <p>The pilot row averages the three training runs’ raw probabilities on their shared held-out slices.</p>}
+          <LeakageComparison row={data.e05_custom_cnn?.find((row) => row.dataset === dataset)} dataset={dataset} />
+          {dataset === 'figshare' && data.e05_resnet18_figshare?.length > 0 && <ResNetSplitComparison metrics={data.e05_resnet18_figshare} />}
           {patients.length > 0 && <section>
             <h3>Figshare patient aggregation</h3>
             <p>Each patient receives one prediction by averaging the probabilities of their held-out slices.</p>
@@ -95,8 +182,42 @@ export function ModelLab() {
             ))}
           </div>
           <TrainingCurves curves={data.curves.filter((curve) => curve.run_id.startsWith(dataset))} key={dataset} />
+          {data.reliability_figures?.length > 0 && <ReliabilityEvidence
+            figures={data.reliability_figures}
+            failureExamples={data.failure_examples ?? []}
+            classIntervals={data.demo_class_intervals ?? []}
+          />}
         </>
       )}
+    </section>
+  );
+}
+
+function DetailedAudit({ leakage }) {
+  const cross = leakage.cross_dataset_overlap_primary;
+  const figshare = leakage.figshare_primary;
+  const thresholds = [['Exact match', leakage.kaggle_exact], [`Primary · ${leakage.primary_phash_threshold} pHash bits`, leakage.kaggle_primary], ['Sensitivity · 6 pHash bits', leakage.kaggle_T6]];
+  return (
+    <section aria-labelledby="audit-detail-title">
+      <h3 id="audit-detail-title">Duplicate and label audit</h3>
+      <p>The comparison uses the original Kaggle train and test folders. Each threshold includes exact matches.</p>
+      <div className="research-table"><table>
+        <thead><tr><th scope="col">Match rule</th><th scope="col">Duplicate groups</th><th scope="col">Test images with a training match</th><th scope="col">Groups with conflicting labels</th></tr></thead>
+        <tbody>{thresholds.filter(([, row]) => row).map(([label, row]) => <tr key={label}>
+          <th scope="row">{label}</th><td>{count(row.n_dup_clusters)}</td>
+          <td>{count(row.n_test_with_train_twin)} / {count(row.n_test_total)}</td><td>{count(row.n_label_conflict_clusters)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      {cross && <p>Across datasets, the primary rule found {count(cross.n_matching_pairs)} matching pairs involving {count(cross.n_unique_figshare_images)} Figshare images and {count(cross.n_unique_kaggle_images)} Kaggle images.</p>}
+      {figshare && <p>Figshare had {count(figshare.n_cross_patient_dup_clusters)} duplicate groups spanning patient IDs and {count(figshare.n_label_conflict_clusters)} groups with conflicting labels at the primary threshold.</p>}
+      <h4>Kaggle test images with a training match by class</h4>
+      <div className="research-table"><table>
+        <thead><tr><th scope="col">Class</th><th scope="col">Matched</th><th scope="col">Test images</th><th scope="col">Share matched</th></tr></thead>
+        <tbody>{leakage.kaggle_cross_split_by_class?.map((row) => <tr key={row.label}>
+          <th scope="row">{({ notumor: 'No tumour', ALL: 'All classes' })[row.label] ?? row.label}</th>
+          <td>{count(row.n_test_leaked)}</td><td>{count(row.n_test_total)}</td><td>{percent(row.pct_test_leaked / 100)}</td>
+        </tr>)}</tbody>
+      </table></div>
     </section>
   );
 }
@@ -117,6 +238,7 @@ export function DatasetLab() {
             <article><h3>Figshare</h3><p>{figshare.total_images.toLocaleString()} slices from {figshare.unique_patients} recorded patient IDs.</p></article>
             <article><h3>Kaggle</h3><p>{kaggle.total_images.toLocaleString()} images. {audit.n_test_with_train_twin} of {audit.n_test_total.toLocaleString()} official test images had a training match at the audit threshold.</p></article>
           </div>
+          <DetailedAudit leakage={data.leakage} />
           <div className="research-figures">
             {data.figures.map((path) => (
               <figure key={path}><img src={apiPath(path)} alt={path.split('/').at(-1).replace(/\.png$/, '').replaceAll('_', ' ')} loading="lazy" /></figure>

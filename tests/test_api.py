@@ -48,6 +48,28 @@ def test_research_summaries(client):
     assert client.get("/models").json() == [dict(MODEL, calibrated=True, image_screen=False)]
     results = client.get("/results/summary").json()
     assert sum(row["runs"] for row in results["models"]) == 54
+    e05 = {row["dataset"]: row for row in results["e05_custom_cnn"]}
+    assert e05["figshare"]["delta_f1_notumor"] is None
+    for row in e05.values():
+        assert row["delta_macro_f1"] == pytest.approx(row["leaky_macro_f1_mean"] - row["clean_macro_f1_mean"])
+    resnet = {row["metric"]: row for row in results["e05_resnet18_figshare"]}
+    assert resnet["macro_f1"]["pairs"] == 15
+    assert resnet["macro_f1"]["delta"] == pytest.approx(
+        resnet["macro_f1"]["image_level"] - resnet["macro_f1"]["grouped"]
+    )
+    assert results["reliability_figures"]
+    for figure in results["reliability_figures"]:
+        assert client.get(figure["path"]).status_code == 200
+    intervals = results["demo_class_intervals"]
+    assert {(row["model"], row["class"]) for row in intervals} == {
+        (model, label)
+        for model in ("cnn", "resnet18", "mobilenetv2")
+        for label in ("glioma", "meningioma", "pituitary")
+    }
+    assert all(0 <= float(row["f1_ci_low"]) <= float(row["f1_ci_high"]) <= 1 for row in intervals)
+    assert {figure["model"] for figure in results["failure_examples"]} == {"cnn", "resnet18", "mobilenetv2"}
+    for figure in results["failure_examples"]:
+        assert client.get(figure["path"]).status_code == 200
     dataset = client.get("/dataset/summary").json()
     assert dataset["dataset_card"]["figshare"]["total_images"] == 3064
     assert client.get(dataset["figures"][0]).status_code == 200
@@ -67,6 +89,7 @@ def test_predict_and_explain(client):
     for method in ("gradcam", "occlusion"):
         response = client.post("/explain", data=dict(MODEL, method=method), files=files)
         assert response.status_code == 200, response.text
+        assert response.json()["method"] == method
         with Image.open(BytesIO(base64.b64decode(response.json()["overlay_png_base64"]))) as overlay:
             assert overlay.size == (32, 32)
 

@@ -12,8 +12,9 @@ export function predictionReport(dataset, records) {
       '<tr><th scope="row">' + escapeHtml(classLabel(label)) + '</th><td>'
       + percent(record.probabilities[index]) + '</td></tr>').join('');
     const overlay = String(record.overlay_png_base64 ?? '');
+    const overlayLabel = record.method === 'occlusion' ? 'Occlusion overlay' : 'Grad-CAM overlay';
     const figure = !record.abstained && /^[A-Za-z0-9+/]+={0,2}$/.test(overlay)
-      ? '<figure><img alt="Grad-CAM overlay" src="data:image/png;base64,' + overlay + '"><figcaption>Grad-CAM overlay</figcaption></figure>'
+      ? `<figure><img alt="${overlayLabel}" src="data:image/png;base64,${overlay}"><figcaption>${overlayLabel}</figcaption></figure>`
       : '';
     const status = record.abstained ? 'Abstained at the validation threshold.'
       : escapeHtml(classLabel(record.predicted)) + ' · ' + percent(record.confidence);
@@ -33,7 +34,7 @@ export function predictionReport(dataset, records) {
     + 'th,td{text-align:left;padding:.2rem 1rem .2rem 0}</style>'
     + '<h1>BrainScan AI research report</h1><p><strong>Research prototype · not for clinical use.</strong></p>'
     + '<p>Dataset track · ' + (dataset === 'figshare' ? 'Figshare' : 'Kaggle') + '</p>'
-    + '<p>Scores can be unreliable on unfamiliar images. Grad-CAM highlights regions that influenced a class score and can include background or scan artefacts.</p>'
+    + '<p>Scores can be unreliable on unfamiliar images. Attribution overlays can highlight background or scan artefacts.</p>'
     + sections + '</html>';
 }
 

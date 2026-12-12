@@ -184,10 +184,48 @@ def results_summary():
         result = json.loads(path.read_text(encoding="utf-8"))
         if result.get("history") and result.get("run_id"):
             curves.append({"run_id": result["run_id"], "history": result["history"]})
+    e05 = []
+    for row in table("e05_leakage_inflation_cnn.csv"):
+        e05.append({
+            "dataset": row["dataset"],
+            **{
+                key: float(value) if value else None
+                for key, value in row.items()
+                if key.endswith("_mean") or key.startswith("delta_")
+            },
+        })
     return {
         "models": summary, "curves": curves,
+        "e05_custom_cnn": e05,
+        "e05_resnet18_figshare": [
+            {
+                "metric": row["metric"],
+                "grouped": float(row["patient_grouped_mean"]),
+                "image_level": float(row["image_level_mean"]),
+                "delta": float(row["delta_mean"]),
+                "pairs": int(row["n_pairs"]),
+            }
+            for row in table("e05_resnet18_figshare_summary.csv")
+        ],
         "patient_runs": table("benchmark_patient_per_run.csv") + table("pilot_patient_per_run.csv"),
         "pilot_ensembles": table("pilot_ensemble_per_run.csv"),
+        "reliability_figures": [
+            {"path": f"/figures/{filename}", "label": label}
+            for filename, label in (
+                ("e08_robustness_across_runs.png", "Robustness under image perturbations"),
+                ("e09_risk_coverage_figshare_cnn_patient_reviewed_s42_f0.png", "Figshare CNN risk and coverage"),
+                ("e09_risk_coverage_figshare_resnet18_patient_reviewed_s42_f0.png", "Figshare ResNet18 risk and coverage"),
+                ("e09_risk_coverage_figshare_mobilenetv2_patient_reviewed_s42_f0.png", "Figshare MobileNetV2 risk and coverage"),
+                ("e09_risk_coverage_kaggle_cnn_grouped_s42_f0.png", "Kaggle CNN risk and coverage"),
+            )
+            if (figures / filename).is_file()
+        ],
+        "demo_class_intervals": table("demo_figshare_class_intervals.csv"),
+        "failure_examples": [
+            {"path": f"/figures/failure_figshare_{model}.png", "model": model}
+            for model in MODEL_IDS
+            if (figures / f"failure_figshare_{model}.png").is_file()
+        ],
     }
 
 

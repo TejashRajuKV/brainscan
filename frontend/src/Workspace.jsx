@@ -14,6 +14,7 @@ const tabs = [
 ];
 
 const modelNames = { cnn: 'Custom CNN', resnet18: 'ResNet18', mobilenetv2: 'MobileNetV2' };
+const explanationNames = { gradcam: 'Grad-CAM', occlusion: 'Occlusion' };
 const className = (label) => label === 'notumor' ? 'No tumour' : label;
 
 function SelectiveMetrics({ result }) {
@@ -37,7 +38,7 @@ function TrustPanel({ screening }) {
     <summary>How to trust this result</summary>
     <p>Confidence is the score of the top class. When calibration is available, scores are adjusted using held-out validation slices. They can still be unreliable on unfamiliar images.</p>
     <p>{screening ? 'The image screen checks similarity to reference slices and may miss unfamiliar images.' : 'An image screen is unavailable for this dataset.'} Low calibrated confidence causes the model to abstain.</p>
-    <p>Grad-CAM shows which image regions influenced the class score. It can highlight background and scan artefacts. Use this demo for research only.</p>
+    <p>Grad-CAM highlights regions that influenced the class score. Occlusion tests how the score changes when patches are covered. Both can highlight background and scan artefacts.</p>
   </details>;
 }
 
@@ -52,7 +53,7 @@ function Analysis({ sample, setSample }) {
   const [result, setResult] = useState(null);
   const [comparison, setComparison] = useState(null);
   const [batch, setBatch] = useState([]);
-  const [overlay, setOverlay] = useState('');
+  const [overlay, setOverlay] = useState(null);
   const [pending, setPending] = useState('');
   const modelKey = (entry) => `${entry.dataset_track}/${entry.model_id}`;
   const chosen = availableModels?.find((entry) => modelKey(entry) === selection) ?? availableModels?.[0];
@@ -69,7 +70,7 @@ function Analysis({ sample, setSample }) {
     setResult(null);
     setComparison(null);
     setBatch([]);
-    setOverlay('');
+    setOverlay(null);
     setPending('');
   }
 
@@ -163,10 +164,9 @@ function Analysis({ sample, setSample }) {
         return;
       }
       if (method === 'report') {
-        const heatmap = result.abstained ? '' : overlay.split(',')[1]
-          || (await send('/explain', file, 'gradcam')).overlay_png_base64;
+        const explanation = result.abstained ? null : overlay ?? await send('/explain', file, 'gradcam');
         if (analysisRequest.current !== controller) return;
-        exportReport(chosen.dataset_track, [{ ...result, overlay_png_base64: heatmap }]);
+        exportReport(chosen.dataset_track, [{ ...result, ...explanation }]);
         return;
       }
       const response = await (method === 'predict' ? send('/predict', file)
@@ -174,7 +174,7 @@ function Analysis({ sample, setSample }) {
       if (analysisRequest.current !== controller) return;
       if (method === 'predict') setResult(response);
       else if (method === 'compare') setComparison(response);
-      else setOverlay(`data:image/png;base64,${response.overlay_png_base64}`);
+      else setOverlay(response);
     } catch (error) {
       if (analysisRequest.current === controller && !controller.signal.aborted) setError(error.message);
     } finally {
@@ -190,7 +190,7 @@ function Analysis({ sample, setSample }) {
     downloadFile(predictionReport(dataset, records), 'text/html;charset=utf-8', 'brainscan-research-report.html');
   }
 
-  const image = sample ? illustration : overlay || preview;
+  const image = sample ? illustration : overlay ? `data:image/png;base64,${overlay.overlay_png_base64}` : preview;
 
   return (
     <div className="analysis-grid">
@@ -237,6 +237,13 @@ function Analysis({ sample, setSample }) {
             {availableModels?.map((entry) => <option key={modelKey(entry)} value={modelKey(entry)}>
               {modelNames[entry.model_id]} · {entry.dataset_track === 'figshare' ? 'Figshare' : 'Kaggle'}
             </option>)}
+            {availableModels?.length > 0 && ['figshare', 'kaggle'].flatMap((track) =>
+              Object.entries(modelNames).filter(([id]) => !availableModels.some(
+                (entry) => entry.dataset_track === track && entry.model_id === id
+              )).map(([id, label]) => <option key={`missing/${track}/${id}`} disabled>
+                {label} · {track === 'figshare' ? 'Figshare' : 'Kaggle'} · checkpoint unavailable
+              </option>)
+            )}
           </select>
         </div>
         {chosen?.image_screen && <p>Image screening is active for this dataset.</p>}
@@ -288,18 +295,19 @@ function Analysis({ sample, setSample }) {
         <div className="preview-body">
           {image ? (
             <>
-              <img className={sample && !overlaid ? 'grayscale' : undefined} src={image} alt={sample ? 'Illustrative axial brain scan' : overlay ? 'Selected scan with model attribution overlay' : 'Selected image preview'} />
+              <img className={sample && !overlaid ? 'grayscale' : undefined} src={image} alt={sample ? 'Illustrative axial brain scan' : overlay ? `Selected scan with ${explanationNames[overlay.method]} overlay` : 'Selected image preview'} />
               <div className="preview-caption">
                 <span aria-live="polite">{sample ? 'Illustration · no model output' : scans[0]?.name}</span>
                 {sample && (
                   <button className="overlay-button" type="button" aria-pressed={overlaid} onClick={() => setOverlaid(!overlaid)}>Show colour</button>
                 )}
-                {result && !result.abstained && (
-                  <button className="overlay-button" type="button" disabled={Boolean(pending)} aria-pressed={Boolean(overlay)}
-                    onClick={() => overlay ? setOverlay('') : void analyze('gradcam')}>
-                    {pending === 'gradcam' ? 'Generating…' : overlay ? 'Hide Grad-CAM' : 'Show Grad-CAM'}
+                {result && !result.abstained && Object.entries(explanationNames).map(([method, label]) => (
+                  <button key={method} className="overlay-button" type="button" disabled={Boolean(pending)}
+                    aria-pressed={overlay?.method === method}
+                    onClick={() => overlay?.method === method ? setOverlay(null) : void analyze(method)}>
+                    {pending === method ? `Generating ${label}…` : `${overlay?.method === method ? 'Hide' : 'Show'} ${label}`}
                   </button>
-                )}
+                ))}
               </div>
             </>
           ) : (
