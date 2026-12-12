@@ -50,6 +50,7 @@ export async function cleanScan(file) {
 export function predictionCsv(rows) {
   const classes = [...new Set(rows.flatMap((row) => row.classes ?? []))];
   const fields = ['name', 'dataset_track', 'model_id', 'predicted', 'confidence', 'calibrated', 'low_confidence', 'abstained', 'error'];
+  if (rows.some((row) => 'tumour_presence' in row)) fields.push('tumour_presence');
   const quote = (value) => {
     let text = String(value ?? '');
     if (/^[\s]*[=+\-@\t\r\n]/.test(text)) text = "'" + text;

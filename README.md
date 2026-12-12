@@ -124,6 +124,10 @@ Open the [landing page](http://127.0.0.1:8000/) for the robot guide and anatomy 
 
 Place a verified training checkpoint in `checkpoints/demo/` as `{dataset}_{model}.pt` where the dataset is `figshare` or `kaggle` and the model is `cnn`, `resnet18`, or `mobilenetv2`. A matching `{dataset}_{model}.calibration.json` is optional and must contain the exact checkpoint checksum. Set `BRAINSCAN_CHECKPOINTS` to use a different directory. Checkpoints are local artifacts and are not downloaded or tracked by Git. For frontend development, run `npm --prefix frontend run dev` with Uvicorn running. The development proxy defaults to port 8000.
 
+Choose **Tumour or no tumour?** for Kaggle classifiers, **Classify tumour type** for Figshare classifiers, or **View segmentation mask** for the E10 pilot. Kaggle's binary display collapses the top predicted class into tumour present or no tumour, after applying the checkpoint's confidence rule. The runnable sample gallery uses the same analysis endpoints as uploads.
+
+To enable live U-Net segmentation, copy the E10 pilot weights from `data/raw/future-work/e10_f0_s42.pt` to `checkpoints/demo/figshare_unet.pt` and restart the API. The U-Net mask is a separate research output from the classifier and uses the E10 pilot's 96 × 96 input. The gallery's Figshare samples 2491 and 496 include the recorded outlines from [Jun Cheng's dataset](https://figshare.com/articles/dataset/brain_tumor_dataset/1512427). The cardiac MRI is frame 1 of [G. D. Clarke's public-domain cine example](https://commons.wikimedia.org/wiki/File:Short_axis_tags.gif).
+
 Run the tests with `python -m pytest -q` after installing the research and backend dependencies. A stopped E05 run can resume at its saved epoch with `--resume`. Use the same YAML and the same output and checkpoint directories when resuming.
 
 ### Review experiment commands

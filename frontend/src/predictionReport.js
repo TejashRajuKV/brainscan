@@ -21,7 +21,8 @@ export function predictionReport(dataset, records) {
     const scoreType = record.calibrated ? 'Temperature-scaled on validation slices.'
       : record.model_id === 'ensemble' ? 'Equal-weight average of three model outputs.'
         : 'Uncalibrated model scores.';
-    return '<section><h2>' + escapeHtml(labels[record.model_id]) + '</h2><p>' + status + '</p><p>' + scoreType
+    const presence = record.tumour_presence ? '<p><strong>' + escapeHtml(record.tumour_presence) + '</strong></p>' : '';
+    return '<section><h2>' + escapeHtml(labels[record.model_id]) + '</h2>' + presence + '<p>' + status + '</p><p>' + scoreType
       + '</p>' + (rows ? '<table>' + rows + '</table>' : '') + figure + '</section>';
   }).join('');
   return '<!doctype html><html lang="en"><meta charset="utf-8">'
