@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { apiPath, percent, useResearch } from './researchApi.js';
+import ResearchEvidence from './ResearchEvidence.jsx';
 import './researchLabs.css';
 
 const displayModel = { cnn: 'Custom CNN', custom_cnn: 'Custom CNN', resnet18: 'ResNet18', mobilenetv2: 'MobileNetV2', ensemble: 'Three-model average' };
@@ -49,13 +50,13 @@ function TrainingCurves({ curves }) {
       <div className="field">
         <label htmlFor="curve-run">Training run</label>
         <select id="curve-run" value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
-          {curves.map(({ run_id: id, label }, index) => <option key={id} value={index}>{label || id}</option>)}
+          {curves.map(({ run_id: id, label, source }, index) => <option key={`${source ?? 'local'}/${id}/${index}`} value={index}>{label || id}</option>)}
         </select>
       </div>
       <svg viewBox="0 0 620 165" role="img" aria-label="Training and validation macro-F1 by epoch, from 0 to 100 percent">
         <path d="M30 20V140H590" fill="none" stroke="currentColor" strokeOpacity=".35" />
-        <polyline points={points('train_macro_f1')} fill="none" stroke="#82cee6" strokeWidth="2.5" />
-        <polyline points={points('val_macro_f1')} fill="none" stroke="#dcf68a" strokeWidth="2.5" />
+        <polyline points={points('train_macro_f1')} fill="none" stroke="var(--workspace-train)" strokeWidth="2.5" />
+        <polyline points={points('val_macro_f1')} fill="none" stroke="var(--workspace-validation)" strokeWidth="2.5" />
         <text x="7" y="25" fill="currentColor" fontSize="12">1.0</text>
         <text x="7" y="143" fill="currentColor" fontSize="12">0.0</text>
         <text x="30" y="158" fill="currentColor" fontSize="12">1</text>
@@ -78,6 +79,54 @@ function ResNetSplitComparison({ metrics }) {
           <th scope="row">{labels[row.metric]}</th><td>{e05Score(row.grouped)}</td><td>{e05Score(row.image_level)}</td><td>{points(row.delta)}</td>
         </tr>)}</tbody>
       </table></div>
+    </section>
+  );
+}
+
+function LeakageExplorer({ cnn, resnet, dataset }) {
+  const [model, setModel] = useState('cnn');
+  const [metric, setMetric] = useState('macro_f1');
+  const [view, setView] = useState('both');
+  const groupedLabel = dataset === 'figshare' ? 'Patient-grouped' : 'Duplicate-grouped';
+  const cnnMetric = metric === 'accuracy' ? 'acc' : metric;
+  const current = (model === 'resnet18' ? resnet.find((row) => row.metric === metric) : null)
+    ?? { grouped: cnn?.[`clean_${cnnMetric}_mean`], image_level: cnn?.[`leaky_${cnnMetric}_mean`], delta: cnn?.[`delta_${cnnMetric}`] };
+  const splits = [
+    ['grouped', groupedLabel, current.grouped],
+    ['image_level', 'Image-level', current.image_level],
+  ];
+  if (current.grouped == null || current.image_level == null) return null;
+  return (
+    <section className="leakage-explorer" aria-labelledby="leakage-explorer-title">
+      <h3 id="leakage-explorer-title">Explore the split effect</h3>
+      <p>Compare held-out scores for the selected experiment. Split methods can hold out different slices.</p>
+      <div className="leakage-filters">
+        <div className="field"><label htmlFor="leakage-model">Model</label>
+          <select id="leakage-model" value={model} onChange={(event) => setModel(event.target.value)}>
+            <option value="cnn">Custom CNN</option>
+            {resnet.length > 0 && <option value="resnet18">ResNet18</option>}
+          </select>
+        </div>
+        <div className="field"><label htmlFor="leakage-metric">Metric</label>
+          <select id="leakage-metric" value={metric} onChange={(event) => setMetric(event.target.value)}>
+            <option value="macro_f1">Macro-F1</option><option value="accuracy">Accuracy</option>
+          </select>
+        </div>
+        <div className="field"><label htmlFor="leakage-view">Split view</label>
+          <select id="leakage-view" value={view} onChange={(event) => setView(event.target.value)}>
+            <option value="both">Both splits</option><option value="grouped">{groupedLabel}</option><option value="image_level">Image-level</option>
+          </select>
+        </div>
+      </div>
+      <div className="leakage-bars" aria-live="polite">
+        {splits.filter(([id]) => view === 'both' || view === id).map(([id, label, score]) => (
+          <div key={id} className={`leakage-bar leakage-bar-${id}`}>
+            <span>{label}</span><strong>{e05Score(score)}</strong>
+            <meter min="0" max="1" value={score} aria-label={`${label} score`} />
+          </div>
+        ))}
+        {view === 'both' && <p>Image-level minus grouped <strong>{points(current.delta)}</strong></p>}
+      </div>
     </section>
   );
 }
@@ -158,6 +207,8 @@ export function ModelLab() {
             </table>
           </div>
           {pilotEnsembles.length > 0 && <p>The pilot row averages the three training runs’ raw probabilities on their shared held-out slices.</p>}
+          <LeakageExplorer key={dataset} dataset={dataset} cnn={data.e05_custom_cnn?.find((row) => row.dataset === dataset)}
+            resnet={dataset === 'figshare' ? data.e05_resnet18_figshare ?? [] : []} />
           <LeakageComparison row={data.e05_custom_cnn?.find((row) => row.dataset === dataset)} dataset={dataset} />
           {dataset === 'figshare' && data.e05_resnet18_figshare?.length > 0 && <ResNetSplitComparison metrics={data.e05_resnet18_figshare} />}
           {patients.length > 0 && <section>
@@ -187,6 +238,7 @@ export function ModelLab() {
             failureExamples={data.failure_examples ?? []}
             classIntervals={data.demo_class_intervals ?? []}
           />}
+          <ResearchEvidence dataset={dataset} />
         </>
       )}
     </section>
@@ -235,9 +287,21 @@ export function DatasetLab() {
       {data && (
         <>
           <div className="lab-cards dataset-cards">
-            <article><h3>Figshare</h3><p>{figshare.total_images.toLocaleString()} slices from {figshare.unique_patients} recorded patient IDs.</p></article>
-            <article><h3>Kaggle</h3><p>{kaggle.total_images.toLocaleString()} images. {audit.n_test_with_train_twin} of {audit.n_test_total.toLocaleString()} official test images had a training match at the audit threshold.</p></article>
+            <article><h3>Figshare</h3><p>{count(figshare.total_images)} slices from {figshare.unique_patients} recorded patient IDs.</p>
+              <p>{figshare.licence} · {count(figshare.corrupt_count)} corrupt images flagged</p></article>
+            <article><h3>Kaggle</h3><p>{count(kaggle.total_images)} images. {count(audit.n_test_with_train_twin)} of {count(audit.n_test_total)} official test images had a training match at the audit threshold.</p>
+              <p>{kaggle.licence} · {count(kaggle.corrupt_count)} corrupt images flagged</p></article>
           </div>
+          <div className="research-table"><table>
+            <caption>Class counts in the source datasets</caption>
+            <thead><tr><th scope="col">Class</th><th scope="col">Figshare</th><th scope="col">Kaggle training folder</th><th scope="col">Kaggle test folder</th></tr></thead>
+            <tbody>{Object.keys(kaggle.training_class_counts).map((label) => <tr key={label}>
+              <th scope="row">{label === 'notumor' ? 'No tumour' : label}</th>
+              <td>{count(figshare.class_counts[label])}</td>
+              <td>{count(kaggle.training_class_counts[label])}</td>
+              <td>{count(kaggle.testing_class_counts[label])}</td>
+            </tr>)}</tbody>
+          </table></div>
           <DetailedAudit leakage={data.leakage} />
           <div className="research-figures">
             {data.figures.map((path) => (
