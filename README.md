@@ -68,6 +68,23 @@ Use `--dataset figshare` or `--dataset kaggle` to train one track at a time. The
 
 ## Transfer learning, explainability, and robustness (E03, E04, E07, E08)
 
+### Verified grouped benchmark archive
+
+Anil's original grouped benchmark archive is complete for all **54 runs**. It contains 18 runs per model across Custom CNN, ResNet18 and MobileNetV2. Each model has 15 Figshare runs and three Kaggle runs. The restored archive combines the original checkpoint and explainability ZIP with the previously shared Custom CNN metrics and predictions. Each run has an epoch history, held-out predictions and the matching best checkpoint. The archive also contains explainability records for all 54 runs and 63 case figures. [Verified run inventory](results/tables/grouped_benchmark_archive.csv) · [Published scores](results/tables/transfer_per_run.csv)
+
+With `BrainScan_Grouped_Benchmarks_and_Explainability.zip` in the project root, restore the local archive and regenerate the grouped benchmark tables and figures without retraining:
+
+```bash
+python -m experiments.import_grouped_benchmark
+python -m src.evaluation.compare --results data/raw/anil-grouped-benchmark/results
+```
+
+The importer verifies checkpoint and prediction hashes, held-out membership and labels, explainability provenance, and agreement with the published accuracy and macro-F1. It saves the original files under `data/raw/anil-grouped-benchmark/` and writes the verification inventory to `results/tables/`. The ZIP and restored weights are local files. Use `--archive` if the ZIP is stored elsewhere.
+
+Regeneration matched the published run coverage, per-run and per-class scores, paired E03 intervals, and E04 cost table across the full archive.
+
+### Training and analysis commands
+
 Use the same verified dataset files and reviewed Figshare and grouped Kaggle splits for all three models. The default transfer plan covers five Figshare folds, one Kaggle fold, and seeds 42, 123, and 2026. The runner checks the frozen split hashes before training and resumes from completed runs. ImageNet weights download on the first transfer run.
 
 ```bash

@@ -42,7 +42,7 @@ For example, at Kaggle seed 42 the paired ResNet18-minus-CNN macro-F1 difference
 | Experiment | Evidence and status |
 | --- | --- |
 | E01 · Duplicate and leakage audit | Verified dataset inventories, threshold sweep, patient and duplicate grouping, original Kaggle train/test overlap, and cross-dataset overlap. [Audit report](../experiments/leakage/leakage_report.md) |
-| E02 · Custom CNN | Grouped benchmark rows for both datasets in the [published per-run table](../results/tables/transfer_per_run.csv). The complete study predictions and checkpoint set could not be verified from the main checkout. |
+| E02 · Custom CNN | Verified all 18 original grouped runs across Figshare and Kaggle, including the held-out predictions and matching checkpoints. [Archive inventory](../results/tables/grouped_benchmark_archive.csv) · [Published per-run table](../results/tables/transfer_per_run.csv) |
 | E03 · ResNet18 | Matched performance deltas and within-run intervals. [Paired results](../results/tables/e03_resnet18_paired.csv) |
 | E04 · MobileNetV2 | Accuracy, macro-F1, parameter count, checkpoint size and latency from matching splits. [Performance and cost](../results/tables/e04_performance_and_cost.csv) |
 | E05 · Split inflation | Completed 39 Custom CNN runs and 30 Figshare ResNet18 runs. See the split comparison below for matched results. |
@@ -94,9 +94,9 @@ All three local Figshare checkpoints were reviewed on the 613 held-out slices in
 | Project phase | Status |
 | --- | --- |
 | 0–4 · Setup, data, audit, frozen splits, pipeline | Implemented and locally tested. [Repository reproduction](../README.md) |
-| 5–6 · CNN and transfer models | Grouped benchmark complete in saved tables. Full raw run bundles and pretrained weights are required for local reproduction of every published result. |
+| 5–6 · CNN and transfer models | All 54 original grouped runs have verified epoch histories, predictions and checkpoints. The archived predictions support regeneration of the benchmark tables and figures. [Archive reproduction](../README.md#verified-grouped-benchmark-archive) |
 | 7 · Research experiments | E06 metadata and fixed-checkpoint image checks, E08 robustness, and E09 calibration for installed checkpoints are available. The full E05 comparison is complete. Wider E09 replication remains open. [Working plan](../docs/project_plan.md) |
-| 8 · XAI | Aggregate outputs, case overlays and error audits are available for the three local Figshare checkpoints. The original study archive is needed to extend the case review across the full benchmark. |
+| 8 · XAI | The original archive contains explainability records for all 54 grouped runs and 63 case figures. The three local Figshare demo checkpoints have separate case overlays and error audits. [Archive inventory](../results/tables/grouped_benchmark_archive.csv) |
 | 9 · App | FastAPI, React workspace, prediction, Grad-CAM, occlusion, Model Lab and Dataset Lab are implemented. Model Lab includes split comparisons, reliability charts and failure examples. The workspace supports model comparison, batch prediction, browser metadata removal and research report export. The available models depend on the installed checkpoints. [Demo setup](../README.md#local-research-demo) |
 | 10 · Delivery | This report records verified evidence and unfinished requirements. The [walkthrough slides](BrainScan_Research_Walkthrough.pptx) and [demo video](BrainScan_Demo.mp4) are ready for team review. Final submission and team walkthroughs remain open. |
 
