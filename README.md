@@ -8,7 +8,7 @@ The Figshare track classifies glioma, meningioma and pituitary tumour. The Kaggl
 
 ## Project status
 
-The grouped comparison is published for all three models. The full Custom CNN E05 split comparison is in progress, so the paired Figshare pilot is the current evidence about the performance change. See the [updated project plan](docs/project_plan.md) for the guide's acceptance checklist, delivered features and work still needed.
+The grouped comparison is published for all three models. E05 is complete for the Custom CNN (39 runs) and the guide's Figshare reference model, ResNet18 (30 runs). Image-level macro-F1 was higher by 0.63 percentage points for the Figshare CNN, 3.40 for the Kaggle CNN, and 4.68 for Figshare ResNet18. The split regimes held out different images. [Research report](reports/brainscan_research_report.md) · [CNN results](results/tables/e05_leakage_inflation_cnn.csv) · [ResNet18 results](results/tables/e05_resnet18_figshare_summary.csv) See the [updated project plan](docs/project_plan.md) for the guide's acceptance checklist, delivered features and work still needed.
 
 ### Data and training pipeline
 
@@ -143,6 +143,41 @@ python -m experiments.shortcut_learning.run_e06_image_check checkpoints/demo/kag
 Install the image-screen parameters as `checkpoints/demo/{dataset}.image-screen.json` to activate the optional gate. The risk–coverage measurement depends on the checkpoint and screen in use. The batch reads one image at a time from the browser and writes no scan files to result directories.
 
 The E06 image check uses a fixed checkpoint and the frozen Kaggle duplicate-grouped test split. It compares full images with border-only and centre-only inputs, then reports tumour-presence metrics before and after the installed screen and confidence rule. It does not fit model weights or thresholds.
+
+## Optional and future experiments
+
+The five full-fold pilots are complete. See the [pilot receipts](results/tables/future_work_figshare.json) and the [18-run EfficientNet-B0 benchmark](results/tables/efficientnet_b0_summary.csv). Run each research pilot on the frozen, reviewed Figshare patient split. The E10 mask root is the directory containing the manifest's relative mask paths. It defaults to the repository root.
+
+```bash
+python -m experiments.run_future_work e10 --cache-dir data/processed/cache_224
+python -m experiments.run_future_work e11 --cache-dir data/processed/cache_224
+python -m experiments.run_future_work e12-vae --cache-dir data/processed/cache_224
+python -m experiments.run_future_work e12-diffusion --cache-dir data/processed/cache_224
+python -m experiments.run_future_work vit --cache-dir data/processed/cache_224
+```
+
+Each command writes its metrics receipt and checkpoint under `data/raw/future-work`. The default is a single-fold CPU pilot. Use `--epochs 1 --limit 24 --generated 6` for a smoke run. Smoke outputs have a separate filename suffix. E11 uses bundled non-MRI control images. E12 trains the generators on real training slices and tests the classifiers on real held-out slices.
+
+For the E05 pretrained Figshare follow-up, run both ResNet18 split types with the same config, seeds and folds, then aggregate the verified receipts. EfficientNet-B0 is an optional grouped benchmark. Pass `--config` to override machine-specific paths for an explicitly selected model.
+
+```bash
+python -m experiments.run_transfer --run --dataset figshare --model resnet18 --results data/raw/e05-resnet18 --checkpoints checkpoints/e05-resnet18
+python -m experiments.run_transfer --run --dataset figshare --model resnet18 --figshare-imagelevel --results data/raw/e05-resnet18 --checkpoints checkpoints/e05-resnet18
+python -m experiments.leakage.summarize_pretrained --config configs/resnet18.yaml --results data/raw/e05-resnet18 --checkpoints checkpoints/e05-resnet18
+python -m experiments.run_transfer --run --model efficientnet_b0 --results data/raw/efficientnet --checkpoints checkpoints/efficientnet
+```
+
+On the machine with the completed run bundles, this command checks the frozen manifests and saved run artifacts and republishes the E05 run receipts, ResNet18 summary, EfficientNet-B0 results and future-pilot metrics:
+
+```powershell
+python -m experiments.publish_completed_studies --cnn data/raw/e05-local --reuse-grouped-from 'BrainScan_Anil_18_Grouped_Custom_CNN_Runs (1)/results' --future data/raw/future-work --figure results/figures/e05_split_comparison.png
+```
+
+The Model Lab reliability section includes class-wise intervals and failure examples for the three local Figshare demo checkpoints. Rebuild the [class interval table](results/tables/demo_figshare_class_intervals.csv) from the published held-out predictions:
+
+```bash
+python -m experiments.run_demo_class_intervals results/explainability/figshare_cnn_demo results/explainability/figshare_resnet18_demo results/explainability/figshare_mobilenetv2_demo
+```
 
 ### Patient aggregation, reverse transfer and ONNX export
 

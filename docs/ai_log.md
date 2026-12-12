@@ -65,3 +65,13 @@ Codex generated two light-background illustrations with the built-in ImageGen to
 
 - AI checked the original guide against the repository and drafted the [working project plan](project_plan.md). The audit flagged the guide's Figshare best-model requirement and the Custom CNN-only scope of the running E05 batch.
 - AI implemented the fixed-checkpoint Kaggle border and centre masking check and the binary tumour-presence evaluation. The evaluation reused the grouped test manifest and installed validation-derived calibration and screening parameters without fitting them again.
+
+### Optional and future experiments
+
+- AI implemented the ResNet18 Figshare E05 follow-up, EfficientNet-B0 support, and optional experiments for segmentation, reconstruction-based anomaly detection, generative augmentation and a small Vision Transformer.
+- The optional workflows were smoke-tested before launching full-fold pilots. The matched ResNet18 and EfficientNet-B0 GPU jobs were queued after the active Custom CNN E05 batch. The full results were pending when the jobs were queued.
+
+### Completion audit
+
+- AI checked the completed E05, EfficientNet-B0 and five full-fold pilot receipts and published portable summaries. The report and working plan record the completed runs, the differing held-out memberships and the remaining dependencies on external data and original artifacts.
+- AI regenerated held-out failure analysis for the local Figshare transfer checkpoints and added patient-group bootstrap intervals for all three demo checkpoints. Model Lab displays the saved split comparison, reliability charts and representative failure overlays.
