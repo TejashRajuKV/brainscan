@@ -10,6 +10,7 @@ from PIL import Image
 from backend.app import app
 from backend.inference import MAX_BYTES
 from src.models.classifiers import build_classifier
+from src.models.future_work import UNet
 from src.reliability.image_screen import ImageScreen, image_features
 from src.utils.config import load_config
 from src.utils.io import sha256_file, write_json
@@ -73,6 +74,26 @@ def test_research_summaries(client):
     dataset = client.get("/dataset/summary").json()
     assert dataset["dataset_card"]["figshare"]["total_images"] == 3064
     assert client.get(dataset["figures"][0]).status_code == 200
+    archived = [curve for curve in results["curves"] if curve.get("source") == "archived"]
+    assert len(archived) == 18
+    assert len([curve for curve in archived if curve["run_id"].startswith("kaggle")]) == 3
+
+
+def test_published_evidence_preserves_protocols(client):
+    response = client.get("/api/results/evidence")
+    assert response.status_code == 200
+    evidence = response.json()
+    assert len(evidence["class_metrics"]) == 21
+    assert len(evidence["paired"]) == 18
+    assert len(evidence["cross_dataset"]) == 5
+    reverse = [row for row in evidence["cross_dataset"] if row["training_dataset"] == "kaggle"]
+    assert reverse[0]["macro_f1"] is None
+    assert reverse[1]["slice_filtered"] is True
+    for counts in (evidence["shortcut"]["tumour_presence"]["all_slices"],
+                   evidence["shortcut"]["tumour_presence"]["screen_and_confidence"]):
+        assert sum(counts[key] for key in ("true_positives", "false_positives", "true_negatives",
+                                          "false_negatives", "abstained_tumour", "abstained_no_tumour")) == 1029
+    assert {row["experiment"] for row in evidence["pilots"]} == {"e10", "e11", "e12-vae", "e12-diffusion", "vit"}
 
 
 def test_predict_and_explain(client):
@@ -102,6 +123,38 @@ def test_upload_validation_and_missing_checkpoint(client):
     oversized = {"file": ("scan.png", b"a" * (MAX_BYTES + 1), "image/png")}
     assert client.post("/predict", data=MODEL, files=oversized).status_code == 413
     assert client.post("/predict", data=dict(MODEL, model_id="resnet18"), files=flat).status_code == 404
+
+
+def test_unet_segmentation_reuses_upload_validation(client):
+    files = upload(np.tile(np.arange(32, dtype=np.uint8) * 8, (32, 1)))
+    assert client.get("/segmentation").json()["available"] is False
+    assert client.post("/segment", files=files).status_code == 404
+
+    model = UNet()
+    model.requires_grad_(False)
+    for parameter in model.parameters():
+        parameter.zero_()
+    model.mask.bias.fill_(1)
+    client.app.state.unet = model.eval()
+    assert client.get("/api/segmentation").json() == {
+        "available": True, "dataset_track": "figshare", "input_size": 96,
+    }
+    response = client.post("/api/segment", files=files)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["mask_present"]
+    with Image.open(BytesIO(base64.b64decode(result["overlay_png_base64"]))) as overlay:
+        assert overlay.size == (224, 224)
+        assert overlay.mode == "RGB"
+    with Image.open(BytesIO(base64.b64decode(result["base_png_base64"]))) as base:
+        assert base.mode == "L"
+    with Image.open(BytesIO(base64.b64decode(result["mask_png_base64"]))) as mask:
+        assert mask.mode == "RGBA"
+        assert mask.getchannel("A").getextrema() == (255, 255)
+    model.mask.bias.fill_(-1)
+    assert not client.post("/segment", files=files).json()["mask_present"]
+    assert client.post("/segment", data={"dataset_track": "kaggle"}, files=files).status_code == 422
+    assert client.post("/segment", files=upload(np.zeros((32, 32), dtype=np.uint8))).status_code == 422
 
 
 def test_compare_reports_available_and_missing_models(client):

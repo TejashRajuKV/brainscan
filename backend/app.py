@@ -15,20 +15,38 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
 from backend.inference import (
-    DISCLAIMER, MAX_BYTES, MODEL_IDS, Checkpoint, ModelRegistry, decode_image, ensemble_prediction, explain, predict,
+    DISCLAIMER, MAX_BYTES, MODEL_IDS, ModelRegistry, decode_image, ensemble_prediction, explain, predict,
 )
+from backend.segmentation import INPUT_SIZE, PREPROCESSING, load_unet, segmentation_overlay
 
 ROOT = Path(__file__).resolve().parents[1]
+TABLES = ROOT / "results" / "tables"
 Dataset = Literal["figshare", "kaggle"]
 Model = Literal["cnn", "resnet18", "mobilenetv2"]
 
 
 def table(filename: str) -> list[dict]:
-    path = ROOT / "results" / "tables" / filename
+    path = TABLES / filename
     if not path.is_file():
         return []
     with path.open(newline="", encoding="utf-8") as stream:
         return list(csv.DictReader(stream))
+
+
+def result_json(filename):
+    path = TABLES / filename
+    if path.is_file():
+        return json.loads(path.read_text(encoding="utf-8"), parse_constant=lambda _: None)
+    return None
+
+
+def records(sources):
+    rows = []
+    for filename, fields in sources:
+        data = result_json(filename)
+        if data is not None:
+            rows.append({**data, **fields})
+    return rows
 
 
 @asynccontextmanager
@@ -40,6 +58,7 @@ async def lifespan(app: FastAPI):
     except torch.cuda.OutOfMemoryError:
         registry = ModelRegistry(directory, torch.device("cpu"), ROOT / "results" / "tables")
     app.state.registry = registry
+    app.state.unet = load_unet(directory)
     yield
 
 
@@ -73,9 +92,9 @@ def image_input(file: UploadFile) -> bytes:
     return data
 
 
-def checked_image(data: bytes, registry: ModelRegistry, entry: Checkpoint, dataset: str):
+def checked_image(data: bytes, registry: ModelRegistry, preprocessing: dict, dataset: str):
     try:
-        image = decode_image(data, dataset, entry.payload["config"]["preprocessing"])
+        image = decode_image(data, dataset, preprocessing)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:
@@ -99,7 +118,7 @@ def registered_model(request: Request, dataset: str, model: str):
 @api.post("/predict")
 def predict_image(request: Request, file: UploadFile, model_id: Model = Form(), dataset_track: Dataset = Form()):
     registry, entry = registered_model(request, dataset_track, model_id)
-    image = checked_image(image_input(file), registry, entry, dataset_track)
+    image = checked_image(image_input(file), registry, entry.payload["config"]["preprocessing"], dataset_track)
     with registry.lock:
         return predict(entry, image)
 
@@ -110,11 +129,26 @@ def explain_image(
     dataset_track: Dataset = Form(), method: Literal["gradcam", "occlusion"] = Form("gradcam"),
 ):
     registry, entry = registered_model(request, dataset_track, model_id)
-    image = checked_image(image_input(file), registry, entry, dataset_track)
+    image = checked_image(image_input(file), registry, entry.payload["config"]["preprocessing"], dataset_track)
     with registry.lock:
         if entry.threshold is not None and predict(entry, image)["abstained"]:
             raise HTTPException(422, "The model abstained because its score was below the validation threshold.")
         return {"overlay_png_base64": explain(entry, image, method), "method": method, "disclaimer": DISCLAIMER}
+
+
+@api.get("/segmentation")
+def segmentation_status(request: Request):
+    return {"available": request.app.state.unet is not None, "dataset_track": "figshare", "input_size": INPUT_SIZE}
+
+
+@api.post("/segment")
+def segment_image(request: Request, file: UploadFile, dataset_track: Literal["figshare"] = Form("figshare")):
+    model = request.app.state.unet
+    if model is None:
+        raise HTTPException(404, "The Figshare U-Net checkpoint is unavailable.")
+    registry = request.app.state.registry
+    image = checked_image(image_input(file), registry, PREPROCESSING, dataset_track)
+    return {**segmentation_overlay(model, image), "disclaimer": DISCLAIMER}
 
 
 @api.post("/compare")
@@ -133,7 +167,7 @@ def compare_image(request: Request, file: UploadFile, dataset_track: Dataset = F
         preprocessing = entry.payload["config"]["preprocessing"]
         key = (preprocessing["image_size"], preprocessing.get("figshare_percentile"))
         if key not in profiles:
-            profiles[key] = checked_image(data, registry, entry, dataset_track)
+            profiles[key] = checked_image(data, registry, preprocessing, dataset_track)
         images[model] = profiles[key]
     results = {}
     with registry.lock:
@@ -180,6 +214,16 @@ def results_summary():
     demo_history = ROOT / "results" / "tables" / "demo_training_history.json"
     if demo_history.is_file():
         curves.append(json.loads(demo_history.read_text(encoding="utf-8")))
+    imported = ROOT / "BrainScan_Anil_18_Grouped_Custom_CNN_Runs (1)" / "results" / "metrics"
+    for path in sorted(imported.glob("*.json")):
+        run = json.loads(path.read_text(encoding="utf-8"))
+        if run.get("history") and run.get("run_id"):
+            curves.append({
+                "run_id": run["run_id"],
+                "label": f"Archived grouped CNN · fold {run['fold']}, seed {run['seed']}",
+                "history": run["history"],
+                "source": "archived",
+            })
     for path in sorted((ROOT / "results" / "metrics").glob("*.json")):
         result = json.loads(path.read_text(encoding="utf-8"))
         if result.get("history") and result.get("run_id"):
@@ -237,6 +281,58 @@ def dataset_summary():
         "dataset_card": summary["dataset_card"],
         "leakage": summary["leakage_audit_e01"],
         "figures": [f"/figures/{Path(figure).name}" for figure in summary["figures"]],
+    }
+
+
+@api.get("/results/evidence")
+def research_evidence():
+    """Published aggregate experiment outputs used by Model Lab."""
+    classes = defaultdict(list)
+    for row in table("transfer_per_class.csv"):
+        classes[row["dataset"], row["model"], row["class"]].append(row)
+    transfer = [
+        (f"cross_figshare_{model}_s42_f0.json", {"model": model})
+        for model in MODEL_IDS
+    ]
+    transfer.extend([
+        ("cross_kaggle_cnn_s42_f0.json", {"model": "cnn"}),
+        ("cross_kaggle_cnn_s42_f0_slice_filtered.json", {"model": "cnn", "slice_filtered": True}),
+    ])
+    return {
+        "paired": table("e03_resnet18_paired.csv"),
+        "class_metrics": [
+            {
+                "dataset": dataset, "model": model, "class": label, "runs": len(runs),
+                **{key: mean(float(row[key]) for row in runs) for key in ("precision", "recall", "f1")},
+            }
+            for (dataset, model, label), runs in sorted(classes.items())
+        ],
+        "model_cost": table("e04_performance_and_cost.csv"),
+        "metadata": table("e06_metadata_baseline.csv"),
+        "shortcut": result_json("e06_kaggle_image_check_cnn_s42_f0.json"),
+        "mask_overlap": table("e07_mask_across_runs.csv"),
+        "screening": records((f"image_screen_{dataset}.json", {}) for dataset in ("figshare", "kaggle")),
+        "calibration": records(
+            (f"e09_{dataset}_{model}_{split}_s{seed}_f0.json", {})
+            for dataset, model, split, seeds in (
+                ("figshare", "cnn", "patient_reviewed", (42, 123, 2026)),
+                ("figshare", "resnet18", "patient_reviewed", (42,)),
+                ("figshare", "mobilenetv2", "patient_reviewed", (42,)),
+                ("kaggle", "cnn", "grouped", (42,)),
+            )
+            for seed in seeds
+        ),
+        "cross_dataset": records(transfer),
+        "ablations": table("review_training_ablations.csv"),
+        "ablation_pairs": table("review_ablation_paired.csv"),
+        "training_compute": table("review_training_compute.csv"),
+        "gradcam_randomization": records(
+            (f"gradcam_randomization_figshare_{model}_s42_f0.json", {"model": model})
+            for model in MODEL_IDS
+        ),
+        "onnx": result_json("onnx_figshare_cnn_s42_f0.json"),
+        "efficientnet": table("efficientnet_b0_summary.csv"),
+        "pilots": result_json("future_work_figshare.json") or [],
     }
 
 
