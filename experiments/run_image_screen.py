@@ -10,6 +10,7 @@ from sklearn.metrics import roc_auc_score
 from skimage import data
 
 from src.data.dataset import BrainMRIDataset
+from src.data.kaggle_linked import NAME as LINKED_SPLIT, validate_linked_split
 from src.data.preprocessing import load_grayscale_01, resize_224
 from src.evaluation.study import MANIFESTS, STUDY_SPLITS, frozen_split
 from src.reliability.image_screen import ImageScreen, image_features
@@ -23,8 +24,12 @@ CONTROLS = (
 )
 
 
-def run(dataset: str, cache: Path, checkpoint_dir: Path, output: Path) -> dict:
-    split, digest = frozen_split(STUDY_SPLITS[dataset])
+def run(dataset: str, cache: Path, checkpoint_dir: Path, output: Path, *, linked: bool = False) -> dict:
+    if linked and dataset != "kaggle":
+        raise ValueError("The linked split is available only for Kaggle")
+    split, digest = frozen_split(LINKED_SPLIT if linked else STUDY_SPLITS[dataset])
+    if linked:
+        validate_linked_split(MANIFESTS, split)
     partitions = {}
     for name in ("train", "val", "test"):
         images = BrainMRIDataset(MANIFESTS / "dataset_manifest.csv", split, name, fold=0,
@@ -71,5 +76,6 @@ if __name__ == "__main__":
     parser.add_argument("--cache-dir", type=Path, required=True)
     parser.add_argument("--checkpoint-dir", type=Path, default=Path("checkpoints/demo"))
     parser.add_argument("--output", type=Path, default=Path("results"))
+    parser.add_argument("--linked", action="store_true", help="Use the stricter Kaggle split.")
     args = parser.parse_args()
-    print(run(args.dataset, args.cache_dir, args.checkpoint_dir, args.output))
+    print(run(args.dataset, args.cache_dir, args.checkpoint_dir, args.output, linked=args.linked))

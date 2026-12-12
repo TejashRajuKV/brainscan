@@ -1,0 +1,14 @@
+{
+  "dataset": "kaggle",
+  "split_sha256": "70d3698c8d4d3146b1b57fbd1309b649f2ffb600cec2171c099f43f9743953d1",
+  "fold": 0,
+  "threshold": 131.03934844243574,
+  "n_train": 5143,
+  "n_validation": 1028,
+  "n_test_mri": 1029,
+  "test_mri_rejected": 60,
+  "n_non_mri_controls": 20,
+  "non_mri_rejected": 18,
+  "control_auroc": 0.9777939747327502,
+  "controls": "Bundled scikit-image images; proxy sources, no clinical or external MRI validation."
+}

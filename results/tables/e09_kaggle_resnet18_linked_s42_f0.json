@@ -1,0 +1,26 @@
+{
+  "run_id": "kaggle_resnet18_linked_s42_f0",
+  "dataset": "kaggle",
+  "model": "resnet18",
+  "fold": 0,
+  "seed": 42,
+  "split_sha256": "70d3698c8d4d3146b1b57fbd1309b649f2ffb600cec2171c099f43f9743953d1",
+  "checkpoint_sha256": "3e44d5a05357f1598674d0fa0183ebf021b77c3c3ca8e412701bcc9c70c47698",
+  "temperature": 1.9005251281332594,
+  "threshold": 0.9696317621189553,
+  "validation_target_coverage": 0.9,
+  "n_val": 1028,
+  "n_test": 1029,
+  "ece_before": 0.016266364112875915,
+  "ece_after": 0.0076252891835508815,
+  "brier_before": 0.03357671609983776,
+  "brier_after": 0.03276413794413394,
+  "test_coverage": 0.8765792031098154,
+  "test_accepted_accuracy": 0.9977827050997783,
+  "image_screen": {
+    "parameters_sha256": "dab3b35ecda033bf7a7ff87228d1b6e9ee0d2ceefea8b36bf2f59989af9374ab",
+    "test_coverage": 0.8396501457725948,
+    "test_accepted_accuracy": 0.9976851851851852,
+    "test_screen_rejected": 60
+  }
+}
