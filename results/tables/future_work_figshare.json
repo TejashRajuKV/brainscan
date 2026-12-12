@@ -1,0 +1,169 @@
+[
+  {
+    "experiment": "e10",
+    "dataset": "figshare",
+    "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+    "fold": 0,
+    "seed": 42,
+    "epochs": 10,
+    "smoke": false,
+    "input_size": 96,
+    "device": "cpu",
+    "environment": {
+      "python_version": "3.11.9",
+      "platform": "Windows-10-10.0.26200-SP0",
+      "torch_version": "2.11.0+cpu",
+      "numpy_version": "1.26.4",
+      "cuda_available": false,
+      "cuda_version": null,
+      "mps_available": false,
+      "git_commit": "7edc851"
+    },
+    "split_counts": {
+      "train": 1838,
+      "val": 613,
+      "test": 613
+    },
+    "metrics": {
+      "mean_slice_dice": 0.40225778679632346,
+      "mean_slice_iou": 0.31286649203055567
+    }
+  },
+  {
+    "experiment": "e11",
+    "dataset": "figshare",
+    "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+    "fold": 0,
+    "seed": 42,
+    "epochs": 10,
+    "smoke": false,
+    "input_size": 32,
+    "device": "cpu",
+    "environment": {
+      "python_version": "3.11.9",
+      "platform": "Windows-10-10.0.26200-SP0",
+      "torch_version": "2.11.0+cpu",
+      "numpy_version": "1.26.4",
+      "cuda_available": false,
+      "cuda_version": null,
+      "mps_available": false,
+      "git_commit": "7edc851"
+    },
+    "split_counts": {
+      "train": 1838,
+      "val": 613,
+      "test": 613
+    },
+    "metrics": {
+      "validation_threshold": 0.015428131446242332,
+      "mri_rejected": 46,
+      "non_mri_rejected": 15,
+      "n_non_mri_controls": 20,
+      "ood_auroc": 0.8448613376835237
+    }
+  },
+  {
+    "experiment": "e12-vae",
+    "dataset": "figshare",
+    "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+    "fold": 0,
+    "seed": 42,
+    "epochs": 10,
+    "smoke": false,
+    "input_size": 32,
+    "device": "cpu",
+    "environment": {
+      "python_version": "3.11.9",
+      "platform": "Windows-10-10.0.26200-SP0",
+      "torch_version": "2.11.0+cpu",
+      "numpy_version": "1.26.4",
+      "cuda_available": false,
+      "cuda_version": null,
+      "mps_available": false,
+      "git_commit": "7edc851"
+    },
+    "split_counts": {
+      "train": 1838,
+      "val": 613,
+      "test": 613
+    },
+    "metrics": {
+      "real_resample_control": {
+        "accuracy": 0.7732463295269169,
+        "macro_f1": 0.7535393658751829
+      },
+      "synthetic_augmentation": {
+        "accuracy": 0.7814029363784666,
+        "macro_f1": 0.728797081379064
+      },
+      "synthetic_train_samples": 300
+    }
+  },
+  {
+    "experiment": "e12-diffusion",
+    "dataset": "figshare",
+    "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+    "fold": 0,
+    "seed": 42,
+    "epochs": 10,
+    "smoke": false,
+    "input_size": 32,
+    "device": "cpu",
+    "environment": {
+      "python_version": "3.11.9",
+      "platform": "Windows-10-10.0.26200-SP0",
+      "torch_version": "2.11.0+cpu",
+      "numpy_version": "1.26.4",
+      "cuda_available": false,
+      "cuda_version": null,
+      "mps_available": false,
+      "git_commit": "7edc851"
+    },
+    "split_counts": {
+      "train": 1838,
+      "val": 613,
+      "test": 613
+    },
+    "metrics": {
+      "real_resample_control": {
+        "accuracy": 0.7732463295269169,
+        "macro_f1": 0.7535393658751829
+      },
+      "synthetic_augmentation": {
+        "accuracy": 0.7373572593800979,
+        "macro_f1": 0.677647945390985
+      },
+      "synthetic_train_samples": 300
+    }
+  },
+  {
+    "experiment": "vit",
+    "dataset": "figshare",
+    "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+    "fold": 0,
+    "seed": 42,
+    "epochs": 10,
+    "smoke": false,
+    "input_size": 32,
+    "device": "cpu",
+    "environment": {
+      "python_version": "3.11.9",
+      "platform": "Windows-10-10.0.26200-SP0",
+      "torch_version": "2.11.0+cpu",
+      "numpy_version": "1.26.4",
+      "cuda_available": false,
+      "cuda_version": null,
+      "mps_available": false,
+      "git_commit": "7edc851"
+    },
+    "split_counts": {
+      "train": 1838,
+      "val": 613,
+      "test": 613
+    },
+    "metrics": {
+      "accuracy": 0.7014681892332789,
+      "macro_f1": 0.5346623694175866
+    }
+  }
+]

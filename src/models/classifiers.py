@@ -25,13 +25,18 @@ def build_classifier(config: dict[str, Any], classes: int, *, pretrained: bool =
         model = models.mobilenet_v2(weights=weights)
         model.classifier[1] = nn.Linear(model.classifier[1].in_features, classes)
         return model
+    if name == "efficientnet_b0":
+        weights = models.EfficientNet_B0_Weights[config["weights"]] if pretrained else None
+        model = models.efficientnet_b0(weights=weights)
+        model.classifier[1] = nn.Linear(model.classifier[1].in_features, classes)
+        return model
     raise ValueError(f"Unknown model {name!r}")
 
 
 def transfer_head(model: nn.Module) -> nn.Module:
     if isinstance(model, models.ResNet):
         return model.fc
-    if isinstance(model, models.MobileNetV2):
+    if isinstance(model, (models.MobileNetV2, models.EfficientNet)):
         return model.classifier
     raise TypeError(f"No transfer head for {type(model).__name__}")
 
@@ -39,6 +44,6 @@ def transfer_head(model: nn.Module) -> nn.Module:
 def cam_layer(model: nn.Module) -> nn.Module:
     if isinstance(model, models.ResNet):
         return model.layer4[-1]
-    if isinstance(model, models.MobileNetV2):
+    if isinstance(model, (models.MobileNetV2, models.EfficientNet)):
         return model.features[-1]
     return model.last_conv_block

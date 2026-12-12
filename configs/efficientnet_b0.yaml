@@ -1,0 +1,4 @@
+base_config: "configs/resnet18.yaml"
+
+model:
+  name: efficientnet_b0

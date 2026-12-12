@@ -140,6 +140,7 @@ def run_epoch(
     all_ids: list[str] = []
 
     use_cuda_amp = device.type == "cuda" and scaler is not None and scaler.is_enabled()
+    metric_device = "cpu" if device.type == "privateuseone" else device
 
     with torch.set_grad_enabled(is_train):
         for x, y, img_ids in loader:
@@ -160,9 +161,9 @@ def run_epoch(
                     loss.backward()
                     optimizer.step()
 
-            # Keep batch metrics on the device until all batches have been queued.
-            all_probs.append(F.softmax(logits.detach().float(), dim=1))
-            losses.append(loss.detach())
+            # DirectML shares system memory and benefits from draining each batch.
+            all_probs.append(F.softmax(logits.detach().float(), dim=1).to(metric_device))
+            losses.append(loss.detach().to(metric_device))
             batch_sizes.append(len(y))
             all_ids.extend(img_ids)
 

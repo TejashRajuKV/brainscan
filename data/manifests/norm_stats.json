@@ -124,5 +124,19 @@
     "split_file": "splits_figshare_patient_reviewed.csv",
     "fold": 2,
     "computed_on": "train_only"
+  },
+  "splits_figshare_patient_reviewed.csv::fold_3": {
+    "mean": 0.2203109978262096,
+    "std": 0.22848488602590597,
+    "split_file": "splits_figshare_patient_reviewed.csv",
+    "fold": 3,
+    "computed_on": "train_only"
+  },
+  "splits_figshare_patient_reviewed.csv::fold_4": {
+    "mean": 0.218813152540589,
+    "std": 0.22691829993293966,
+    "split_file": "splits_figshare_patient_reviewed.csv",
+    "fold": 4,
+    "computed_on": "train_only"
   }
 }

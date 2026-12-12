@@ -15,6 +15,8 @@ import pandas as pd
 import seaborn as sns
 
 from src.data.splitting import REVIEWED_FIGSHARE_CV
+from src.evaluation.compare import load_predictions
+from src.evaluation.study import study_manifest
 from src.training.train_cnn import train_and_evaluate
 from src.utils.config import get_project_root, load_config, resolve_path
 from src.utils.io import ensure_dir, read_json, sha256_file
@@ -30,15 +32,27 @@ E05_RUN_SPECS = [
 
 def _read_completed_run(
     results_dir: Path, run_id: str, cfg: dict[str, Any], split_digest: str,
+    *, external: bool = False,
 ) -> dict[str, Any] | None:
     metrics_file = results_dir / "metrics" / f"{run_id}.json"
     predictions_file = results_dir / "predictions" / f"{run_id}.csv"
     if not metrics_file.is_file() or not predictions_file.is_file():
         return None
     data = read_json(metrics_file)
+    saved_config = data.get("config") or {}
+    config_matches = saved_config == cfg
+    if external:
+        machine_paths = {"cache_224", "results_dir", "checkpoints_dir"}
+        config_matches = (
+            {k: v for k, v in saved_config.items() if k not in {"paths", "base_config"}}
+            == {k: v for k, v in cfg.items() if k not in {"paths", "base_config"}}
+            and {k: v for k, v in saved_config.get("paths", {}).items() if k not in machine_paths}
+            == {k: v for k, v in cfg["paths"].items() if k not in machine_paths}
+            and data.get("max_epochs") == cfg["training"]["max_epochs"]
+        )
     if (
         data.get("run_id") != run_id
-        or data.get("config") != cfg
+        or not config_matches
         or data.get("split_sha256") != split_digest
         or data.get("predictions_sha256") != sha256_file(predictions_file)
     ):
@@ -46,9 +60,41 @@ def _read_completed_run(
     return data
 
 
+def _external_grouped_runs(source: Path, cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Verify grouped receipts from another machine against the frozen test membership."""
+    if not (source / "metrics").is_dir() or not (source / "predictions").is_dir():
+        raise ValueError(f"Expected metrics and predictions directories in {source}")
+    verified = {}
+    for dataset, split_file, tag, folds in E05_RUN_SPECS:
+        if tag not in ("grouped", "patient_reviewed"):
+            continue
+        path = resolve_path(split_file)
+        digest = sha256_file(path)
+        assignments = pd.read_csv(path).query("split == 'test'")
+        manifest = study_manifest(dataset).rename(columns={"group_id": "group"})
+        classes = cfg["datasets"][dataset]["classes"]
+        for fold in folds:
+            test = manifest.loc[assignments.loc[assignments.fold == fold, "image_id"]]
+            for seed in cfg["training"]["seeds"]:
+                run_id = f"{dataset}_cnn_{tag}_s{seed}_f{fold}"
+                if not (source / "metrics" / f"{run_id}.json").exists():
+                    continue
+                record = _read_completed_run(source, run_id, cfg, digest, external=True)
+                if record is None or (
+                    record.get("dataset"), record.get("split_tag"), record.get("fold"),
+                    record.get("seed"), record.get("class_names"),
+                ) != (dataset, tag, fold, seed, classes):
+                    raise ValueError(f"External grouped receipt does not match E05: {run_id}")
+                load_predictions(source / "predictions" / f"{run_id}.csv", record, test)
+                verified[run_id] = record
+    return verified
+
+
 def aggregate_e05_results(
     results_dir: str | Path = "results",
     config_path: str | Path = "configs/cnn.yaml",
+    *,
+    external_runs: dict[str, dict[str, Any]] | None = None,
 ) -> pd.DataFrame:
     """Aggregate real Custom CNN metrics JSON files in results/metrics/ into E02 & E05 tables."""
     root = get_project_root()
@@ -67,7 +113,9 @@ def aggregate_e05_results(
                 run_id = f"{dataset}_cnn_{tag}_s{seed}_f{fold}"
                 data = _read_completed_run(res_root, run_id, cfg, split_digest)
                 if data is not None:
-                    rows.append(_summarize_run(data))
+                    rows.append(_summarize_run(data, source="local"))
+                elif external_runs and run_id in external_runs:
+                    rows.append(_summarize_run(external_runs[run_id], source="external_grouped"))
     if not rows:
         print(f"No matching Custom CNN runs in {metrics_dir} yet.")
         return pd.DataFrame()
@@ -75,7 +123,7 @@ def aggregate_e05_results(
     return _write_summaries(pd.DataFrame(rows), cfg, seeds, tables_dir, figures_dir)
 
 
-def _summarize_run(data: dict[str, Any]) -> dict[str, Any]:
+def _summarize_run(data: dict[str, Any], *, source: str = "local") -> dict[str, Any]:
     tm = data["test_metrics"]
     ms = data["model_stats"]
     row: dict[str, Any] = {
@@ -84,6 +132,9 @@ def _summarize_run(data: dict[str, Any]) -> dict[str, Any]:
         "split_tag": data["split_tag"],
         "fold": data["fold"],
         "seed": data["seed"],
+        "source": source,
+        "device": data.get("device"),
+        "predictions_sha256": data.get("predictions_sha256"),
         "accuracy": tm["accuracy"],
         "macro_f1": tm["macro_f1"],
         "balanced_accuracy": tm["balanced_accuracy"],
@@ -192,9 +243,13 @@ def main() -> None:
     parser.add_argument("--fold", type=int, help="Train only the selected fold.")
     parser.add_argument("--seed", type=int, help="Train only the selected configured seed.")
     parser.add_argument("--resume", action="store_true", help="Skip verified runs and resume saved training epochs.")
+    parser.add_argument("--reuse-grouped-from", type=Path, help="Reuse verified grouped runs from a directory containing metrics and predictions.")
     args = parser.parse_args()
 
     cfg = json.loads(json.dumps(load_config(args.config)))
+    if args.run and args.reuse_grouped_from and not args.resume:
+        parser.error("--reuse-grouped-from requires --resume when training.")
+    external_runs = _external_grouped_runs(resolve_path(args.reuse_grouped_from), cfg) if args.reuse_grouped_from else {}
     if args.run:
         seeds = [int(s) for s in cfg["training"]["seeds"]]
         if args.seed is not None:
@@ -226,6 +281,9 @@ def main() -> None:
                     if args.resume and _read_completed_run(results_dir, run_id, cfg, split_digest) is not None:
                         print(f"Skipping completed run {run_id}")
                         continue
+                    if run_id in external_runs:
+                        print(f"Reusing verified grouped run {run_id} from {args.reuse_grouped_from}")
+                        continue
                     train_and_evaluate(
                         config_path=args.config,
                         dataset_name=dataset_name,
@@ -237,7 +295,7 @@ def main() -> None:
                         checkpoint_dir=cfg["paths"]["checkpoints_dir"],
                         resume_training=args.resume,
                     )
-    aggregate_e05_results(cfg["paths"]["results_dir"], args.config)
+    aggregate_e05_results(cfg["paths"]["results_dir"], args.config, external_runs=external_runs)
 
 
 if __name__ == "__main__":
