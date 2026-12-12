@@ -1,0 +1,409 @@
+{
+  "run_id": "figshare_cnn_patient_reviewed_s123_f4",
+  "dataset": "figshare",
+  "model": "custom_cnn",
+  "max_epochs": 40,
+  "checkpoint_sha256": "be44f40bf92fc30251b0d7babc611fc3a70c33357de5d521d38f3f9af70e52b8",
+  "split_file": "splits_figshare_patient_reviewed.csv",
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "split_tag": "patient_reviewed",
+  "fold": 4,
+  "seed": 123,
+  "device": "cuda",
+  "environment": {
+    "python_version": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch_version": "2.11.0+cu130",
+    "numpy_version": "2.1.3",
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "mps_available": false,
+    "git_commit": "unknown"
+  },
+  "config": {
+    "project": {
+      "name": "BrainScan AI",
+      "disclaimer": "Research prototype - not for clinical use."
+    },
+    "paths": {
+      "raw_figshare_zips": "FigShare_Dataset",
+      "raw_figshare_mat": "data/raw/figshare/mat",
+      "raw_kaggle": "Kaggle_Dataset",
+      "processed_figshare_images": "data/processed/figshare/images",
+      "processed_figshare_masks": "data/processed/figshare/masks",
+      "cache_224": "data/processed/cache_224",
+      "manifests_dir": "data/manifests",
+      "results_dir": "results",
+      "checkpoints_dir": "checkpoints"
+    },
+    "datasets": {
+      "figshare": {
+        "classes": [
+          "glioma",
+          "meningioma",
+          "pituitary"
+        ],
+        "raw_label_map": {
+          "1": "meningioma",
+          "2": "glioma",
+          "3": "pituitary"
+        },
+        "expected_total": 3064,
+        "expected_patients": 233,
+        "expected_counts": {
+          "meningioma": 708,
+          "glioma": 1426,
+          "pituitary": 930
+        },
+        "licence": "CC BY 4.0"
+      },
+      "kaggle": {
+        "classes": [
+          "glioma",
+          "meningioma",
+          "notumor",
+          "pituitary"
+        ],
+        "expected_total": 7200,
+        "expected_train_per_class": 1400,
+        "expected_test_per_class": 400,
+        "licence": "CC BY 4.0"
+      }
+    },
+    "preprocessing": {
+      "image_size": 224,
+      "figshare_percentile": 99.5
+    },
+    "seeds": [
+      42,
+      123,
+      2026
+    ],
+    "seed": 42,
+    "experiment_seeds": [
+      42,
+      123,
+      2026
+    ],
+    "primary_seed": 42,
+    "base_config": "configs/base.yaml",
+    "model": {
+      "name": "cnn",
+      "in_channels": 1,
+      "channels": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "double_conv": true,
+      "dropout": 0.4
+    },
+    "training": {
+      "batch_size": 32,
+      "num_workers": 0,
+      "optimizer": "adamw",
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "max_epochs": 40,
+      "patience": 7,
+      "selection_metric": "val_macro_f1",
+      "use_class_weights_figshare": true,
+      "amp": true,
+      "seeds": [
+        42,
+        123,
+        2026
+      ]
+    }
+  },
+  "norm_stats_train_only": {
+    "mean": 0.21881321188740982,
+    "std": 0.22691835691221435
+  },
+  "class_names": [
+    "glioma",
+    "meningioma",
+    "pituitary"
+  ],
+  "class_weights_train_only": [
+    0.7165692007797271,
+    1.4415686274509805,
+    1.097968936678614
+  ],
+  "model_stats": {
+    "total_params": 1173411,
+    "trainable_params": 1173411,
+    "checkpoint_size_mb": 7.8863,
+    "inference_ms_batch1": 3.2755
+  },
+  "best_epoch": 15,
+  "best_val_macro_f1": 0.8295513076491252,
+  "history": [
+    {
+      "epoch": 1,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.6762632968246742,
+      "train_macro_f1": 0.6897790973145409,
+      "val_loss": 0.9618094766703943,
+      "val_macro_f1": 0.5497403676954798
+    },
+    {
+      "epoch": 2,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.5192423717111706,
+      "train_macro_f1": 0.7690364877190605,
+      "val_loss": 0.7629108359189446,
+      "val_macro_f1": 0.5544801681478201
+    },
+    {
+      "epoch": 3,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.4429477744444929,
+      "train_macro_f1": 0.8110954570700919,
+      "val_loss": 0.5616722672351228,
+      "val_macro_f1": 0.7499260573794735
+    },
+    {
+      "epoch": 4,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.40572090876634287,
+      "train_macro_f1": 0.8222450555487556,
+      "val_loss": 1.284715677108646,
+      "val_macro_f1": 0.37940716141055697
+    },
+    {
+      "epoch": 5,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.3802557591839376,
+      "train_macro_f1": 0.8330060411865444,
+      "val_loss": 2.185821340873619,
+      "val_macro_f1": 0.20664481149918043
+    },
+    {
+      "epoch": 6,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.368570068909891,
+      "train_macro_f1": 0.8324005882575735,
+      "val_loss": 0.9884144569250344,
+      "val_macro_f1": 0.5810708556685614
+    },
+    {
+      "epoch": 7,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.3343689913199698,
+      "train_macro_f1": 0.8538858432827295,
+      "val_loss": 0.5456009348687301,
+      "val_macro_f1": 0.7734396670095118
+    },
+    {
+      "epoch": 8,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.3148453714279407,
+      "train_macro_f1": 0.858457470296753,
+      "val_loss": 0.8799002314955725,
+      "val_macro_f1": 0.6420331777441763
+    },
+    {
+      "epoch": 9,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.3342901647934068,
+      "train_macro_f1": 0.8594885327844151,
+      "val_loss": 0.5333113749352015,
+      "val_macro_f1": 0.8173929603397291
+    },
+    {
+      "epoch": 10,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.30465397652202125,
+      "train_macro_f1": 0.863783214590967,
+      "val_loss": 0.8124372733067143,
+      "val_macro_f1": 0.7089897205514397
+    },
+    {
+      "epoch": 11,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.3021611764589254,
+      "train_macro_f1": 0.8593054859740513,
+      "val_loss": 0.5986167069457679,
+      "val_macro_f1": 0.7991051980263819
+    },
+    {
+      "epoch": 12,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.2836773265173438,
+      "train_macro_f1": 0.8671841056675568,
+      "val_loss": 0.8977326413959896,
+      "val_macro_f1": 0.7341670088469149
+    },
+    {
+      "epoch": 13,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.26347657995981544,
+      "train_macro_f1": 0.8818354429578029,
+      "val_loss": 0.5817554029658875,
+      "val_macro_f1": 0.7388468626753771
+    },
+    {
+      "epoch": 14,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.2394607714068254,
+      "train_macro_f1": 0.891885404401107,
+      "val_loss": 1.8857804545570547,
+      "val_macro_f1": 0.4498375792519245
+    },
+    {
+      "epoch": 15,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.24551078012381336,
+      "train_macro_f1": 0.8882651882023153,
+      "val_loss": 0.5813152335012912,
+      "val_macro_f1": 0.8295513076491252
+    },
+    {
+      "epoch": 16,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.21806548164510883,
+      "train_macro_f1": 0.9044948975244637,
+      "val_loss": 1.0974691634660443,
+      "val_macro_f1": 0.6426769974199232
+    },
+    {
+      "epoch": 17,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.21288597374603202,
+      "train_macro_f1": 0.903133225318783,
+      "val_loss": 2.02613544075174,
+      "val_macro_f1": 0.4976812149527134
+    },
+    {
+      "epoch": 18,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.22052639508792185,
+      "train_macro_f1": 0.8996481891225856,
+      "val_loss": 0.8445651543890331,
+      "val_macro_f1": 0.6532532900168406
+    },
+    {
+      "epoch": 19,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.27782228720395685,
+      "train_macro_f1": 0.8780880996885889,
+      "val_loss": 0.5489357162698447,
+      "val_macro_f1": 0.8087387245306591
+    },
+    {
+      "epoch": 20,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.20593766937026262,
+      "train_macro_f1": 0.9038270729023727,
+      "val_loss": 0.6003988775383639,
+      "val_macro_f1": 0.804836282082838
+    },
+    {
+      "epoch": 21,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.22857306049619847,
+      "train_macro_f1": 0.8975375719471819,
+      "val_loss": 1.1784215819175685,
+      "val_macro_f1": 0.5522833510988787
+    },
+    {
+      "epoch": 22,
+      "stage": "train",
+      "learning_rate": 0.001,
+      "train_loss": 0.20431632802328165,
+      "train_macro_f1": 0.9164842069839466,
+      "val_loss": 4.410852396486357,
+      "val_macro_f1": 0.3251356906574172
+    }
+  ],
+  "test_metrics": {
+    "accuracy": 0.8988580750407831,
+    "macro_f1": 0.8877625461714613,
+    "weighted_f1": 0.8995876832391194,
+    "balanced_accuracy": 0.8974640256330398,
+    "roc_auc_ovr": 0.9816108809728673,
+    "brier_score": 0.1466626578707042,
+    "ece_15": 0.019785252957320757,
+    "per_class": {
+      "glioma": {
+        "precision": 0.9766536964980544,
+        "recall": 0.8776223776223776,
+        "f1": 0.9244935543278084,
+        "support": 286
+      },
+      "meningioma": {
+        "precision": 0.7814569536423841,
+        "recall": 0.8309859154929577,
+        "f1": 0.8054607508532423,
+        "support": 142
+      },
+      "pituitary": {
+        "precision": 0.8878048780487805,
+        "recall": 0.9837837837837838,
+        "f1": 0.9333333333333333,
+        "support": 185
+      }
+    },
+    "confusion_matrix_counts": [
+      [
+        251,
+        30,
+        5
+      ],
+      [
+        6,
+        118,
+        18
+      ],
+      [
+        0,
+        3,
+        182
+      ]
+    ],
+    "confusion_matrix_row_norm": [
+      [
+        0.8776223776223776,
+        0.1048951048951049,
+        0.017482517482517484
+      ],
+      [
+        0.04225352112676056,
+        0.8309859154929577,
+        0.1267605633802817
+      ],
+      [
+        0.0,
+        0.016216216216216217,
+        0.9837837837837838
+      ]
+    ],
+    "n_samples": 613,
+    "test_loss": 0.23746428676374973
+  },
+  "predictions_csv": "/kaggle/working/figshare-f4-s123/results/predictions/figshare_cnn_patient_reviewed_s123_f4.csv",
+  "predictions_sha256": "98408929446763e5cd91d187697317f90433743d695e905fbdea4ffe497262c7"
+}
