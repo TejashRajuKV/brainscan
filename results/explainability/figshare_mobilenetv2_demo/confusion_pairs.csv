@@ -1,0 +1,6 @@
+true,pred,errors
+glioma,meningioma,9
+meningioma,glioma,6
+meningioma,pituitary,18
+pituitary,glioma,3
+pituitary,meningioma,14

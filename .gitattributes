@@ -4,4 +4,4 @@
 
 # Preserve the original bytes used by the prediction checksums.
 "/BrainScan_Anil_18_Grouped_Custom_CNN_Runs (1)/results/predictions/*.csv" -text
-/results/explainability/*_demo/predictions.csv -text
+/results/explainability/*_demo/predictions.csv -text whitespace=cr-at-eol

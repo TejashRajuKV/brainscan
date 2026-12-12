@@ -1,0 +1,9 @@
+{
+  "split_file": "splits_figshare_patient_reviewed.csv",
+  "checkpoint_sha256": "d347c0dd9003535ef7df6d125a54c2ac526e3aa446bfccc8fc66bce473a0078f",
+  "split_sha256": "2e1e04540f18b07db4ba1033dd9d2e3da826a2a760bd3c3fba8405cbcf03753e",
+  "dataset": "figshare",
+  "fold": 0,
+  "seed": 42,
+  "model": "mobilenetv2"
+}

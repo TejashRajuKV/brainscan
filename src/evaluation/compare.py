@@ -28,6 +28,7 @@ def score_matrix(matrix: np.ndarray) -> np.ndarray:
 
 def group_intervals(
     data: pd.DataFrame, classes: int, draws: int, seed: int, columns: tuple[str, ...] = ("pred",),
+    *, scorer=score_matrix,
 ) -> np.ndarray:
     """Bootstrap whole groups; paired models receive identical group draws."""
     group_index, groups = pd.factorize(data["group"])
@@ -39,7 +40,7 @@ def group_intervals(
     flat = counts.reshape(len(groups), -1)
     for start in range(0, draws, 128):
         weights = rng.multinomial(len(groups), np.full(len(groups), 1 / len(groups)), size=min(128, draws - start))
-        scores = score_matrix((weights @ flat).reshape(-1, len(columns), classes, classes))
+        scores = scorer((weights @ flat).reshape(-1, len(columns), classes, classes))
         bootstrap.append(scores[:, -1] - scores[:, 0] if len(columns) > 1 else scores[:, 0])
     return np.percentile(np.concatenate(bootstrap), (2.5, 97.5), axis=0)
 
