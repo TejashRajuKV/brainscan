@@ -1,4 +1,32 @@
-# BrainScan AI
+# BrainScan AI — Kaggle-only classification
+
+> Research prototype — not for clinical use.
+
+## Current scope (14 December 2026)
+
+The primary objective is four-class brain MRI classification using the Kaggle dataset: glioma, meningioma, pituitary tumour and no tumour. Duplicate/leakage controls are dataset quality safeguards, not the main research objective.
+
+| Owner | Active work |
+| --- | --- |
+| Janci | Kaggle model training, common split, metrics, checkpoints and MedCAM |
+| Anil | External MRI inference, preprocessing, screening and generalisation using shared checkpoints |
+| Tejash | Application integration, literature review, ablation study coordination and presentation |
+
+Compare Custom CNN, ResNet18, MobileNetV2, MobileNetV4, ConvNeXt V2, MedViT V2 and DINOv3. Reuse existing checkpoints only when architecture, split and preprocessing match. Do not restart another teammate's training or regenerate frozen splits without agreement.
+
+External real MRI images are evaluation inputs, not additional training data under the current scope. Synthetic images are optional stress tests, not clinical accuracy evidence. Unsupported or uncertain inputs must not be presented as reliable diagnoses.
+
+## Shared handoff
+
+Record dataset version, split hash, class order, preprocessing, checkpoint hash, model configuration and evaluation metrics for each run. Compare on the same held-out split. Report accuracy, macro-F1, class-wise precision/recall/F1, confusion matrix, and explainability limitations. Conduct controlled ablations and cite verified literature with comparable protocols.
+
+## Historical material
+
+Figshare, segmentation, cross-dataset and leakage-centric experiments below are **legacy research**, not active deliverables. Retained for reproducibility and to avoid breaking existing scripts or teammates' branches. Do not run the old full-study commands for the revised project.
+
+<details>
+<summary>Archived original README and reproduction instructions</summary>
+
 
 > **Research prototype — not for clinical use.** This project is for learning and research only and must never be used for clinical decisions.
 
@@ -211,3 +239,5 @@ python -m experiments.export_onnx checkpoints/demo/figshare_cnn.pt --cache-dir d
 ```
 
 Use `--cohort pilot` for preliminary training receipts. The ensemble requires all three model predictions from the same fold and seed. The forward evaluation preserves the existing audit against the full Figshare inventory and excludes linked Kaggle duplicate groups. The default reverse evaluation excludes reviewed Figshare patient groups linked to the Kaggle checkpoint's train or validation partitions. The slice-filtered sensitivity analysis can still contain other slices from linked patients. The ONNX benchmark compares warmed single-slice inference after preprocessing and records logits parity and CPU thread counts.
+
+</details>
