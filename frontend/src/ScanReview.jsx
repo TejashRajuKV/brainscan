@@ -18,12 +18,12 @@ export const researchSamples = [
   },
 ].map((item) => ({ ...item, image: `${root}${item.id}.png` }));
 
-export function ScanGallery({ onRun }) {
+export function ScanGallery({ onRun, kaggleOnly = false }) {
   return (
     <section className="sample-gallery" aria-labelledby="sample-gallery-title">
       <h3 id="sample-gallery-title">Runnable samples</h3>
       <div className="sample-grid">
-        {researchSamples.map((item) => <article key={item.id}>
+        {researchSamples.filter((item) => !kaggleOnly || item.id === 'cardiac-mri').map((item) => <article key={item.id}>
           <img src={item.image} alt="" loading="lazy" />
           <div>
             <button type="button" className="text-button" onClick={() => onRun(item)}>Run {item.title.toLowerCase()}</button>
