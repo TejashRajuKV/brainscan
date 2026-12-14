@@ -19,8 +19,7 @@ const explanationNames = { gradcam: 'Grad-CAM', occlusion: 'Occlusion' };
 const className = (label) => label === 'notumor' ? 'No tumour' : label;
 const tasks = {
   presence: { title: 'Tumour or no tumour?', track: 'kaggle', note: 'Kaggle models include a No tumour class.' },
-  type: { title: 'Classify tumour type', track: 'figshare', note: 'Figshare models distinguish glioma, meningioma and pituitary tumour.' },
-  segment: { title: 'View segmentation mask', track: 'figshare', note: 'Figshare U-Net estimates a mask for one brain MRI slice.' },
+  type: { title: 'Classify tumour type', track: 'kaggle', note: 'Kaggle models distinguish glioma, meningioma, pituitary tumour and no tumour.' },
 };
 
 function withPresence(result, task) {
@@ -164,7 +163,7 @@ function Analysis({ sample, setSample }) {
 
   async function runExample(example) {
     const request = ++uploadRequest.current;
-    const exampleTask = example.task ?? task;
+    const exampleTask = tasks[example.task] ? example.task : task;
     const candidates = availableModels?.filter((entry) => entry.dataset_track === tasks[exampleTask].track);
     const model = example.model ? candidates?.find((entry) => modelKey(entry) === example.model)
       : candidates?.find((entry) => modelKey(entry) === selection) ?? candidates?.[0];
@@ -423,7 +422,7 @@ function Analysis({ sample, setSample }) {
         </div>
         <p className="preview-note">Research prototype · not for clinical use.</p>
       </section>
-      <ScanGallery onRun={runExample} />
+      <ScanGallery onRun={runExample} kaggleOnly />
       {comparison && (
         <section className="model-comparison" aria-label="Side-by-side model outputs">
           <h3>Same scan · {comparison.dataset_track === 'figshare' ? 'Figshare' : 'Kaggle'}</h3>
