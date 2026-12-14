@@ -91,7 +91,9 @@ def decode_image(data: bytes, dataset: str, preprocessing: dict) -> torch.Tensor
 
 
 def predict(checkpoint: Checkpoint, image: torch.Tensor) -> dict:
-    probs = (checkpoint.logits(image) / (checkpoint.temperature or 1.0)).softmax(dim=0)
+    logits = checkpoint.logits(image)
+    raw_probs = logits.softmax(dim=0)
+    probs = (logits / (checkpoint.temperature or 1.0)).softmax(dim=0)
     index = int(probs.argmax())
     confidence = float(probs[index])
     classes = checkpoint.payload["class_names"]
@@ -104,6 +106,8 @@ def predict(checkpoint: Checkpoint, image: torch.Tensor) -> dict:
         "low_confidence": None if checkpoint.threshold is None else abstained,
         "abstained": abstained,
         "threshold": checkpoint.threshold,
+        "raw_confidence": float(raw_probs[index]),
+        "abstention_reason": "below_confidence_threshold" if abstained else None,
         "selective_metrics": checkpoint.selective_metrics,
         "disclaimer": DISCLAIMER,
     }

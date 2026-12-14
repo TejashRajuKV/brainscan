@@ -105,6 +105,8 @@ def test_predict_and_explain(client):
     assert sum(result["probabilities"]) == pytest.approx(1)
     assert result["predicted"] == result["classes"][int(np.argmax(result["probabilities"]))]
     assert result["abstained"]
+    assert result["abstention_reason"] == "below_confidence_threshold"
+    assert 0 <= result["raw_confidence"] <= 1
     assert client.post("/explain", data=MODEL, files=files).status_code == 422
     client.app.state.registry.models["figshare", "cnn"].threshold = 0.0
     for method in ("gradcam", "occlusion"):
