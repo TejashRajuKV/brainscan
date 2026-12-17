@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
 import { animate } from 'animejs';
 
-export function useLandingMotion(pageRef) {
+export function useLandingMotion(pageRef, heroRef, canvasRef) {
   useEffect(() => {
     const page = pageRef.current;
+    const hero = heroRef.current;
+    const canvas = canvasRef.current;
+    const context = canvas.getContext('2d');
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let stop = () => {};
 
@@ -17,60 +20,82 @@ export function useLandingMotion(pageRef) {
       const imageReveals = new Set();
       const imageWashes = new Map();
       const decoding = new Set();
+      let heroVisible = true;
+      let frame = 0;
       let scrollFrame = 0;
-      let lastScroll = window.scrollY;
+      let lastPaint = 0;
+      let width = 0;
+      let height = 0;
+      let pointerX = 0;
+      let pointerY = 0;
+
+      const particles = Array.from({ length: 56 }, (_, index) => ({
+        x: (index * .6180339) % 1,
+        y: ((index + 11) * .4142135) % 1,
+        phase: index * 1.72,
+        size: .45 + index % 4 * .24,
+      }));
+
+      function paint(time) {
+        frame = 0;
+        if (!heroVisible || document.hidden) return;
+
+        const bounds = hero.getBoundingClientRect();
+        const progress = Math.min(1, Math.max(0, -bounds.top / Math.max(bounds.height, 1)));
+        hero.style.setProperty('--hero-flow', progress.toFixed(3));
+        hero.style.setProperty('--scene-x', `${pointerX - progress * 26}px`);
+        hero.style.setProperty('--scene-y', `${pointerY + progress * 38}px`);
+
+        if (context && time - lastPaint > 48) {
+          lastPaint = time;
+          context.clearRect(0, 0, width, height);
+          context.fillStyle = '#d8ffcb';
+          for (const particle of particles) {
+            context.globalAlpha = .22 + .16 * Math.sin(time * .0012 + particle.phase);
+            const x = particle.x * width + Math.sin(time * .0003 + particle.phase) * 9;
+            const y = particle.y * height - progress * 33;
+            context.beginPath();
+            context.arc(x, y, particle.size, 0, Math.PI * 2);
+            context.fill();
+          }
+        }
+        requestFrame();
+      }
+
+      function requestFrame() {
+        if (!frame && heroVisible && !document.hidden) frame = requestAnimationFrame(paint);
+      }
+
+      function sizeScene() {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        width = canvas.clientWidth;
+        height = canvas.clientHeight;
+        canvas.width = width * ratio;
+        canvas.height = height * ratio;
+        context?.setTransform(ratio, 0, 0, ratio, 0, 0);
+        requestFrame();
+      }
+
+      const visibility = new IntersectionObserver(([entry]) => {
+        heroVisible = entry.isIntersecting;
+        requestFrame();
+      });
+      visibility.observe(hero);
 
       const images = Array.from(page.querySelectorAll('[data-image-motion]'));
       const visibleImages = new Set();
-      const themeTransitions = page.querySelectorAll('[data-theme-transition]');
-      const visibleTransitions = new Set();
-      const bridge = page.querySelector('[data-film-bridge]');
-      const filmStart = bridge.querySelector('[data-film-start]');
-      const filmEnd = bridge.querySelector('[data-film-end]');
-      let filmInView = false;
-
-      function paintFilm() {
-        const { left, top, width } = bridge.getBoundingClientRect();
-        const start = filmStart.getBoundingClientRect();
-        const end = filmEnd.getBoundingClientRect();
-        const fromY = start.top + start.height / 2;
-        const toY = end.top + end.height / 2;
-        const travel = Math.max(1, toY - fromY + window.innerHeight * .1);
-        const progress = Math.min(1, Math.max(0, (window.innerHeight * .74 - fromY) / travel));
-        const drift = Math.sin(progress * Math.PI);
-        const fall = progress ** 1.36;
-        const fromX = start.left + start.width / 2;
-        const toX = end.left + end.width / 2;
-        const x = fromX + (toX - fromX) * progress - width * .055 * drift - left;
-        const y = fromY + (toY - fromY) * fall - 28 * drift - top;
-        const arrival = Math.min(1, Math.max(0, (progress - .68) / .3));
-
-        bridge.setAttribute('data-film-motion', '');
-        bridge.style.setProperty('--film-x', `${x.toFixed(2)}px`);
-        bridge.style.setProperty('--film-y', `${y.toFixed(2)}px`);
-        bridge.style.setProperty('--film-angle', `${(-10 * (1 - progress) + 17 * drift).toFixed(2)}deg`);
-        bridge.style.setProperty('--film-tilt', `${(-34 * drift).toFixed(2)}deg`);
-        bridge.style.setProperty('--film-scale', (1 - .16 * progress + .1 * drift).toFixed(3));
-        bridge.style.setProperty('--film-arrival', (arrival * arrival * (3 - 2 * arrival)).toFixed(3));
-      }
 
       function paintScroll() {
         scrollFrame = 0;
-        if (filmInView) paintFilm();
         for (const image of visibleImages) {
           const { top, height } = image.getBoundingClientRect();
           const progress = Math.min(1, Math.max(0, (window.innerHeight - top) / (window.innerHeight + height)));
           image.style.setProperty('--image-progress', progress.toFixed(3));
         }
-        for (const transition of visibleTransitions) {
-          const { top, height } = transition.getBoundingClientRect();
-          const progress = Math.min(1, Math.max(0, 1 - (top + height / 2) / window.innerHeight));
-          transition.style.setProperty('--theme-edge', `${(34 + progress * 32).toFixed(2)}%`);
-        }
       }
 
       function requestScrollFrame() {
-        if (!scrollFrame && (filmInView || visibleImages.size || visibleTransitions.size)) {
+        if (!scrollFrame && visibleImages.size) {
           scrollFrame = requestAnimationFrame(paintScroll);
         }
       }
@@ -84,19 +109,6 @@ export function useLandingMotion(pageRef) {
         requestScrollFrame();
       });
       images.forEach((image) => imageVisibility.observe(image));
-      const themeVisibility = new IntersectionObserver((entries) => {
-        for (const { target, isIntersecting } of entries) {
-          if (isIntersecting) visibleTransitions.add(target);
-          else visibleTransitions.delete(target);
-        }
-        requestScrollFrame();
-      });
-      themeTransitions.forEach((transition) => themeVisibility.observe(transition));
-      const filmVisibility = new IntersectionObserver(([entry]) => {
-        filmInView = entry.isIntersecting;
-        requestScrollFrame();
-      });
-      filmVisibility.observe(bridge);
 
       const revealImages = page.querySelectorAll('[data-anime-image]');
       const enteredImages = new Set();
@@ -144,30 +156,6 @@ export function useLandingMotion(pageRef) {
         image.setAttribute('data-anime-pending', '');
         imageEntrance.observe(image);
       }
-      const marquee = page.querySelector('[data-marquee]');
-      const belt = marquee.querySelector('.marquee-belt');
-      const marqueeAnimation = belt.animate(
-        [{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }],
-        { duration: 26000, iterations: Infinity },
-      );
-      marqueeAnimation.currentTime = 13000;
-      marqueeAnimation.pause();
-      const marqueeVisibility = new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting) marqueeAnimation.play();
-        else marqueeAnimation.pause();
-      });
-      marqueeVisibility.observe(marquee);
-
-      function onScroll() {
-        const nextScroll = window.scrollY;
-        const direction = Math.sign(nextScroll - lastScroll);
-        if (direction && marqueeAnimation.playbackRate !== direction) {
-          marqueeAnimation.updatePlaybackRate(direction);
-        }
-        lastScroll = nextScroll;
-        requestScrollFrame();
-      }
-
       const reveal = new IntersectionObserver((entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
@@ -175,17 +163,10 @@ export function useLandingMotion(pageRef) {
             label.setAttribute('data-decoding', '');
             decoding.add(label);
           }
-          const panel = entry.target.dataset.reveal === 'panel';
-          const keyframes = panel
-            ? [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0)' }]
-            : [
-              { opacity: 0, transform: 'translateY(52px)', filter: 'blur(5px)' },
-              { opacity: 1, transform: 'none', filter: 'none' },
-            ];
-          const animation = entry.target.animate(keyframes, {
-            duration: panel ? 720 : 950,
-            easing: 'cubic-bezier(.18,.68,.25,1)',
-          });
+          const animation = entry.target.animate([
+            { opacity: 0, transform: 'translateY(52px)', filter: 'blur(5px)' },
+            { opacity: 1, transform: 'none', filter: 'none' },
+          ], { duration: 950, easing: 'cubic-bezier(.18,.68,.25,1)' });
           animated.add(animation);
           animation.onfinish = () => animated.delete(animation);
           reveal.unobserve(entry.target);
@@ -193,35 +174,43 @@ export function useLandingMotion(pageRef) {
       }, { threshold: .16 });
       page.querySelectorAll('[data-reveal]').forEach((element) => reveal.observe(element));
 
+      hero.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        const bounds = hero.getBoundingClientRect();
+        pointerX = ((event.clientX - bounds.left) / bounds.width - .5) * 22;
+        pointerY = ((event.clientY - bounds.top) / bounds.height - .5) * 14;
+      }, { signal });
+      hero.addEventListener('pointerleave', () => {
+        pointerX = 0;
+        pointerY = 0;
+      }, { signal });
+      window.addEventListener('resize', sizeScene, { signal });
       window.addEventListener('resize', requestScrollFrame, { signal });
-      window.addEventListener('scroll', onScroll, { passive: true, signal });
+      window.addEventListener('scroll', requestScrollFrame, { passive: true, signal });
+      document.addEventListener('visibilitychange', requestFrame, { signal });
 
+      sizeScene();
       stop = () => {
         controller.abort();
+        visibility.disconnect();
         imageVisibility.disconnect();
-        themeVisibility.disconnect();
-        filmVisibility.disconnect();
-        bridge.removeAttribute('data-film-motion');
-        for (const property of ['x', 'y', 'angle', 'tilt', 'scale', 'arrival']) {
-          bridge.style.removeProperty(`--film-${property}`);
-        }
         imageEntrance.disconnect();
         for (const image of revealImages) image.removeAttribute('data-anime-pending');
         for (const animation of imageReveals) animation.revert();
         for (const animation of imageWashes.values()) animation.revert();
-        marqueeVisibility.disconnect();
         reveal.disconnect();
-        marqueeAnimation.cancel();
+        cancelAnimationFrame(frame);
         cancelAnimationFrame(scrollFrame);
-        for (const transition of themeTransitions) {
-          transition.style.removeProperty('--theme-edge');
-        }
         for (const image of images) {
           image.removeAttribute('data-image-visible');
           image.style.removeProperty('--image-progress');
         }
         for (const animation of animated) animation.cancel();
         for (const label of decoding) label.removeAttribute('data-decoding');
+        context?.clearRect(0, 0, width, height);
+        for (const property of ['--scene-x', '--scene-y', '--hero-flow']) {
+          hero.style.removeProperty(property);
+        }
       };
     }
 
@@ -231,5 +220,5 @@ export function useLandingMotion(pageRef) {
       preference.removeEventListener('change', setUpMotion);
       stop();
     };
-  }, [pageRef]);
+  }, [pageRef, heroRef, canvasRef]);
 }

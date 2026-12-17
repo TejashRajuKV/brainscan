@@ -1,5 +1,9 @@
-# Custom CNN training configuration (Experiments E02 & E05)
+# Custom CNN training configuration (Kaggle Brain MRI)
 base_config: "configs/base.yaml"
+
+dataset: "kaggle"
+split_file: "data/manifests/splits_kaggle_unique_clean.csv"
+fold: 0
 
 model:
   name: "cnn"
@@ -7,16 +11,26 @@ model:
   channels: [32, 64, 128, 256]
   double_conv: true
   dropout: 0.4
+  pretrained: false
+  freeze_backbone: false
 
 training:
   batch_size: 32
   num_workers: 0
   optimizer: "adamw"
   lr: 1.0e-3
+  backbone_lr_mult: 1.0
   weight_decay: 1.0e-4
+  head_warmup_epochs: 0
   max_epochs: 40
   patience: 7
+  use_class_weights: true
   selection_metric: "val_macro_f1"
-  use_class_weights_figshare: true
   amp: true
   seeds: [42, 123, 2026]
+
+explainability:
+  library: "medcam"
+  backend: "gcam"
+  layer: "blocks.3.conv"
+  num_samples: 8

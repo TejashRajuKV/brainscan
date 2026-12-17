@@ -13,7 +13,6 @@ from src.data.deduplication import (
     UnionFind,
     _summarize_clusters,
     build_duplicate_components,
-    find_cross_near_dup_pairs,
     find_near_dup_pairs,
 )
 
@@ -50,13 +49,6 @@ def test_vectorized_hamming_matches_imagehash() -> None:
             expected = int(ih_objs[i] - ih_objs[j])
             assert pair_dict[(i, j)] == expected
 
-    # Cross-dataset comparison
-    cross_pairs = find_cross_near_dup_pairs(hexes[:2], hexes[2:], threshold=64)
-    cross_dict = {(i, j): d for i, j, d in cross_pairs}
-    for i in range(2):
-        for j in range(4):
-            assert cross_dict[(i, j)] == int(ih_objs[i] - ih_objs[j + 2])
-
 
 def test_build_duplicate_components_combines_exact_decoded_and_phash() -> None:
     # 0 and 1 share raw sha; 1 and 2 share decoded sha; 3 and 4 are pHash close; 5 is singleton
@@ -80,7 +72,6 @@ def test_cross_split_leakage_and_label_conflict_summary() -> None:
         {
             "label": ["glioma", "glioma", "meningioma", "pituitary", "glioma"],
             "orig_split": ["Training", "Testing", "Training", "Testing", "Testing"],
-            "patient_id": ["p1", "p1", "p2", "p3", "p4"],
         }
     )
     # Cluster 0: (0, 1) -> Training + Testing, same label

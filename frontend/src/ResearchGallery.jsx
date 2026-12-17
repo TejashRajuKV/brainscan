@@ -1,19 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import DecodeText from './DecodeText.jsx';
-import scan from './assets/gallery-model-focus.webp';
-import film from './assets/gallery-scan-audit.webp';
-import suite from './assets/gallery-mri-suite.webp';
-import stack from './assets/gallery-slice-stack.webp';
+import scan from './assets/brain-illustration.webp';
+import film from './assets/mri-film-illustration.webp';
+import suite from './assets/mri-suite.webp';
+import stack from './assets/mri-slice-stack.webp';
 
 const illustrations = [
-  { title: 'MRI suite', image: suite, alt: 'Ivory MRI scanner and patient bed with pale lavender accents' },
-  { title: 'Scan audit', image: film, alt: 'Two similar axial MRI scans side by side on translucent sheets' },
+  { title: 'MRI suite', image: suite, alt: 'MRI scanner and patient bed in a dark suite' },
+  { title: 'Scan audit', image: film, alt: 'Four axial MRI slices arranged on a film sheet' },
   { title: 'Slice stack', image: stack, alt: 'Separate axial MRI planes suspended above one another' },
   { title: 'Model focus', image: scan, alt: 'Axial MRI illustration with a region highlighted in colour' },
 ];
-const marqueeTerms = ['MRI classification', 'Duplicate audit', 'Patient-level splits', 'Model comparison', 'Explainability'];
-
 export default function ResearchGallery() {
   const trackRef = useRef(null);
   const drag = useRef(null);
@@ -57,21 +55,12 @@ export default function ResearchGallery() {
   }
 
   return (
-    <section id="gallery" className="research-gallery" aria-labelledby="gallery-title">
+    <section className="research-gallery" aria-labelledby="gallery-title">
       <div className="gallery-heading shell" data-reveal>
-        <h2 id="gallery-title"><DecodeText text="From scan to explanation." /></h2>
+        <h2 id="gallery-title"><DecodeText text="MRI illustrations" /></h2>
         <div className="gallery-controls">
           <button type="button" onClick={() => step(-1)} aria-label="Previous illustration"><ArrowLeft size={20} aria-hidden="true" /></button>
           <button type="button" onClick={() => step(1)} aria-label="Next illustration"><ArrowRight size={20} aria-hidden="true" /></button>
-        </div>
-      </div>
-      <div className="research-marquee" data-marquee aria-hidden="true">
-        <div className="marquee-belt">
-          {[0, 1].map((copy) => (
-            <div className="marquee-copy" key={copy}>
-              {marqueeTerms.map((term) => <span key={term}>{term}</span>)}
-            </div>
-          ))}
         </div>
       </div>
       <div className="gallery-track" ref={trackRef} role="region" aria-label="Illustration gallery" tabIndex={0}
@@ -101,7 +90,7 @@ export default function ResearchGallery() {
         {illustrations.map(({ title, image, alt }) => (
           <figure className="gallery-card" key={title}>
             <div className="gallery-card-art"><img src={image} alt={alt} loading="lazy" draggable={false} data-anime-image="gallery" /></div>
-            <figcaption>{title} <span>Illustration</span></figcaption>
+            <figcaption>{title}</figcaption>
           </figure>
         ))}
       </div>

@@ -1,201 +1,146 @@
-"""Load local checkpoints and run the same preprocessing used for evaluation."""
-
-from base64 import b64encode
-from dataclasses import dataclass
-from io import BytesIO
-from math import isfinite
-from pathlib import Path
+"""CPU inference for this project's seven classifiers and their training seeds."""
+import base64
+import io
+from functools import lru_cache
 from threading import Lock
-from functools import cached_property
+from time import perf_counter
 
 import numpy as np
 import torch
-from PIL import Image
-from torch import nn
+from PIL import Image, ImageOps
 
+from backend.reliability import OutsideProfile, all_seed_policy, decision, policy, screen_image, zscore_policy
+from backend.normalization import normalize_foreground
 from src.data.preprocessing import build_transforms, resize_224
-from src.evaluation.probabilities import mean_probabilities
-from src.explainability.attribution import gradcam, occlusion
-from src.models.classifiers import build_classifier, cam_layer
-from src.reliability.image_screen import ImageScreen
-from src.utils.io import read_json, sha256_file
+from src.models.checkpoints import SEEDS, seed_checkpoint
+from src.models.kaggle_models import build_kaggle_model, get_default_cam_layer, list_kaggle_models
+
+MODELS = tuple(list_kaggle_models())
+LABELS = ('glioma', 'meningioma', 'notumor', 'pituitary')
+LOCK = Lock()
 
 
-MODEL_IDS = ("cnn", "resnet18", "mobilenetv2")
-DATASET_TRACKS = ("figshare", "kaggle")
-MAX_BYTES = 10 * 1024 * 1024
-DISCLAIMER = "Research prototype - not for clinical use."
+def decode(data):
+    try:
+        with Image.open(io.BytesIO(data), formats=['JPEG', 'PNG']) as im:
+            if min(im.size) < 32 or im.width * im.height > 12_000_000:
+                raise ValueError('Use an image at least 32 pixels per side and up to 12 megapixels.')
+            if getattr(im, 'is_animated', False) or im.mode.startswith('I'):
+                raise ValueError('Use a single 8-bit PNG or JPEG slice.')
+            im = ImageOps.exif_transpose(im)
+            if 'A' in im.getbands() or 'transparency' in im.info:
+                if im.convert('RGBA').getchannel('A').getextrema()[0] < 255:
+                    raise OutsideProfile('Transparent images are unsupported. Choose an opaque MRI slice.')
+            if im.mode != 'L':
+                thumbnail = np.asarray(im.convert('RGB').resize((128, 128)))
+                # Training maximum mean channel spread was 3.46 on an 8-bit scale.
+                if np.ptp(thumbnail, axis=2).mean() > 4:
+                    raise OutsideProfile('Too much colour for the scan profile. Use an original grayscale slice.')
+            pixels = np.asarray(im.convert('L'), dtype=np.float32)
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError('Choose a readable PNG or JPEG image.') from exc
+    if pixels.max() == pixels.min():
+        raise ValueError('The image is blank. Choose a different slice.')
+    if pixels.max() > 1:
+        pixels /= 255
+    return torch.from_numpy(resize_224(pixels)).unsqueeze(0)
 
 
-@dataclass
-class Checkpoint:
-    model: nn.Module
-    payload: dict
-    device: torch.device
-    temperature: float | None = None
-    threshold: float | None = None
-    checksum: str | None = None
-    selective_metrics: dict | None = None
-
-    @cached_property
-    def normalize(self):
-        return build_transforms(
-            "val", in_channels=self.payload["config"]["model"]["in_channels"],
-            mean=self.payload["norm_mean"], std=self.payload["norm_std"],
-        )
-
-    def logits(self, image: torch.Tensor) -> torch.Tensor:
-        with torch.inference_mode():
-            return self.model(self.normalize(image)[None].to(self.device))[0].cpu()
+@lru_cache(maxsize=len(MODELS) * len(SEEDS))
+def load(name, seed=42):
+    ck = torch.load(seed_checkpoint(name, seed), map_location='cpu', weights_only=True)
+    if ck['model_name'] != name or tuple(ck['class_names']) != LABELS:
+        raise ValueError('Unexpected checkpoint metadata')
+    cfg = ck['config']['model']
+    net = build_kaggle_model(name, num_classes=len(LABELS), in_channels=cfg['in_channels'],
+                             pretrained=False, dropout=cfg['dropout'])
+    net.load_state_dict(ck['state_dict'], strict=True)
+    net.requires_grad_(False).eval()
+    transform = build_transforms('test', in_channels=cfg['in_channels'],
+                                 mean=ck['norm_mean'], std=ck['norm_std'])
+    return net, transform, net.get_submodule(get_default_cam_layer(name, net))
 
 
-def load_checkpoint(path: Path, device: torch.device) -> Checkpoint:
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    config = payload["config"]
-    dataset = payload["dataset"]
-    classes = payload["class_names"]
-    if classes != config["datasets"][dataset]["classes"]:
-        raise ValueError(f"Class order mismatch in {path.name}")
-    model = build_classifier(config["model"], len(classes), pretrained=False)
-    model.load_state_dict(payload["state_dict"])
-    checkpoint = Checkpoint(model.to(device).eval(), payload, device, checksum=sha256_file(path))
-    sidecar = path.with_suffix(".calibration.json")
-    if sidecar.exists():
-        calibration = read_json(sidecar)
-        if calibration["checkpoint_sha256"] != checkpoint.checksum:
-            raise ValueError(f"Calibration checksum mismatch in {sidecar.name}")
-        temperature, threshold = calibration["temperature"], calibration["threshold"]
-        if not (isfinite(temperature) and temperature > 0 and 0 <= threshold <= 1):
-            raise ValueError(f"Invalid calibration parameters in {sidecar.name}")
-        checkpoint.temperature, checkpoint.threshold = temperature, threshold
-    return checkpoint
-
-
-def decode_image(data: bytes, dataset: str, preprocessing: dict) -> torch.Tensor:
-    with Image.open(BytesIO(data)) as source:
-        if source.format not in ("PNG", "JPEG") or getattr(source, "n_frames", 1) != 1:
-            raise ValueError("Choose a single-frame PNG or JPEG image.")
-        if min(source.size) < 16 or source.width * source.height > 16_000_000:
-            raise ValueError("Choose an image at least 16 × 16 pixels and at most 16 megapixels.")
-        if dataset == "figshare" and source.mode in ("I", "I;16", "I;16B", "I;16L"):
-            pixels = np.asarray(source, dtype=np.float32)
-            scale = max(float(np.percentile(pixels, preprocessing["figshare_percentile"])), 1.0)
-        else:
-            pixels = np.asarray(source.convert("L"), dtype=np.float32)
-            scale = 255.0
-    pixels = np.clip(pixels / scale, 0, 1)
-    image = resize_224(pixels, preprocessing["image_size"])
-    if image.std() < 0.01:
-        raise ValueError("This image is nearly uniform.")
-    return torch.from_numpy(image.copy()).unsqueeze(0)
-
-
-def predict(checkpoint: Checkpoint, image: torch.Tensor) -> dict:
-    logits = checkpoint.logits(image)
-    raw_probs = logits.softmax(dim=0)
-    probs = (logits / (checkpoint.temperature or 1.0)).softmax(dim=0)
-    index = int(probs.argmax())
-    confidence = float(probs[index])
-    classes = checkpoint.payload["class_names"]
-    abstained = checkpoint.threshold is not None and confidence < checkpoint.threshold
-    return {
-        "model_id": checkpoint.payload["config"]["model"]["name"],
-        "dataset_track": checkpoint.payload["dataset"], "classes": classes,
-        "probabilities": probs.tolist(), "predicted": classes[index], "confidence": confidence,
-        "calibrated": checkpoint.temperature is not None,
-        "low_confidence": None if checkpoint.threshold is None else abstained,
-        "abstained": abstained,
-        "threshold": checkpoint.threshold,
-        "raw_confidence": float(raw_probs[index]),
-        "abstention_reason": "below_confidence_threshold" if abstained else None,
-        "selective_metrics": checkpoint.selective_metrics,
-        "disclaimer": DISCLAIMER,
-    }
-
-
-def ensemble_prediction(results: dict, dataset: str) -> dict | None:
-    if set(results) != set(MODEL_IDS) or any(result["abstained"] for result in results.values()):
+def heatmap(score, features, image):
+    # Each seed contributes through the gradient of the same winning score.
+    grads = torch.autograd.grad(score, features)
+    maps = [(x.detach() * g.mean((2, 3), keepdim=True)).sum(1).relu()
+            for x, g in zip(features, grads)]
+    cam = torch.stack(maps).mean(0)
+    if not torch.isfinite(cam).all() or cam.max() <= cam.min():
         return None
-    members = [results[model_id] for model_id in MODEL_IDS]
-    classes = members[0]["classes"]
-    if any(member["classes"] != classes for member in members):
-        return None
-    probabilities = mean_probabilities([member["probabilities"] for member in members])
-    index = int(probabilities.argmax())
-    return {
-        "model_id": "ensemble", "dataset_track": dataset, "classes": classes,
-        "probabilities": probabilities.tolist(), "predicted": classes[index],
-        "confidence": float(probabilities[index]), "calibrated": False, "abstained": False,
-        "disclaimer": DISCLAIMER,
-    }
+    cam = (cam - cam.min()) / (cam.max() - cam.min())
+    heat = torch.nn.functional.interpolate(cam[None], size=(224, 224), mode='bilinear',
+                                            align_corners=False)[0, 0].numpy()[:, :, None]
+    gray = image[0].numpy()[:, :, None]
+    color = np.concatenate((np.ones_like(heat), heat ** 2, np.zeros_like(heat)), axis=2)
+    rgb = gray * (1 - .75 * heat) + color * (.75 * heat)
+    out = io.BytesIO()
+    Image.fromarray((rgb.clip(0, 1) * 255).astype(np.uint8)).save(out, format='PNG')
+    return base64.b64encode(out.getvalue()).decode('ascii')
 
 
-def explain(checkpoint: Checkpoint, image: torch.Tensor, method: str) -> str:
-    model, device = checkpoint.model, checkpoint.device
-    if method == "gradcam":
-        heat, _, _ = gradcam(model, cam_layer(model), checkpoint.normalize(image)[None].to(device))
-        heat = heat[0]
-    else:
-        target = int(checkpoint.logits(image).argmax())
-        heat = occlusion(model, image, checkpoint.normalize, target, device).clamp_min(0)
-        heat /= heat.max().clamp_min(1e-12)
-    gray = image[0].numpy()
-    opacity = heat.numpy()[..., None] * 0.7
-    rgb = gray[..., None] * (1 - opacity) + np.array([1.0, 0.30, 0.05]) * opacity
-    buffer = BytesIO()
-    Image.fromarray((rgb * 255).astype(np.uint8)).save(buffer, format="PNG")
-    return b64encode(buffer.getvalue()).decode("ascii")
+def forward_seed(name, seed, image):
+    net, transform, target = load(name, seed)
+    x = transform(image.clone()).unsqueeze(0)
+    features = []
+
+    def capture(module, inputs, output):
+        features.append(output.requires_grad_(True))
+
+    handle = target.register_forward_hook(capture)
+    try:
+        start = perf_counter()
+        logits = net(x)[0]
+        ms = (perf_counter() - start) * 1000
+    finally:
+        handle.remove()
+    return logits, features[0], ms
 
 
-class ModelRegistry:
-    def __init__(self, directory: Path, device: torch.device, calibration_tables: Path | None = None):
-        self.directory = directory
-        self.device = device
-        self.calibration_tables = calibration_tables
-        self.models: dict[tuple[str, str], Checkpoint] = {}
-        self.screens: dict[str, ImageScreen] = {}
-        self.lock = Lock()
-        self.screen_checksums: dict[str, str] = {}
-        for dataset in DATASET_TRACKS:
-            screen = directory / f"{dataset}.image-screen.json"
-            if screen.is_file():
-                record = read_json(screen)
-                if record.get("dataset") != dataset:
-                    raise ValueError(f"Image screen does not match {dataset}")
-                self.screens[dataset] = ImageScreen.from_record(record)
-                self.screen_checksums[dataset] = sha256_file(screen)
-        self.refresh()
+def average_logits(scores):
+    # Average probabilities, never class IDs or raw logits. The log lets
+    # temperature scaling operate on the pooled distribution.
+    return torch.stack(scores).double().softmax(-1).mean(0).clamp_min(1e-12).log()
 
-    def refresh(self):
-        """Discover newly installed checkpoints while keeping loaded models stable."""
-        with self.lock:
-            pending = [
-                (dataset, model, self.directory / f"{dataset}_{model}.pt")
-                for dataset in DATASET_TRACKS for model in MODEL_IDS
-                if (dataset, model) not in self.models and (self.directory / f"{dataset}_{model}.pt").is_file()
-            ]
-            if not pending:
-                return
-            calibration = {}
-            if self.calibration_tables is not None:
-                for path in self.calibration_tables.glob("e09_*.json"):
-                    record = read_json(path)
-                    key = (record["checkpoint_sha256"], record["temperature"], record["threshold"])
-                    calibration[key] = record
-            for dataset, model, path in pending:
-                try:
-                    checkpoint = load_checkpoint(path, self.device)
-                except torch.cuda.OutOfMemoryError:
-                    checkpoint = load_checkpoint(path, torch.device("cpu"))
-                if (checkpoint.payload["dataset"], checkpoint.payload["config"]["model"]["name"]) != (dataset, model):
-                    raise ValueError(f"Checkpoint does not match its registered name: {path.name}")
-                key = (checkpoint.checksum, checkpoint.temperature, checkpoint.threshold)
-                evidence = calibration.get(key)
-                if evidence is not None:
-                    checkpoint.selective_metrics = {field: evidence[field] for field in (
-                        "n_test", "test_coverage", "test_accepted_accuracy", "run_id",
-                    )}
-                    paired = evidence.get("image_screen")
-                    if paired and paired["parameters_sha256"] == self.screen_checksums.get(dataset):
-                        checkpoint.selective_metrics["image_screen"] = paired
-                self.models[dataset, model] = checkpoint
+
+def predict(name, image, *, normalized=None, all_seeds=False):
+    profile = all_seed_policy() if all_seeds else (zscore_policy() if normalized is not None else policy())
+    source = normalized if normalized is not None else image
+    seeds = SEEDS if all_seeds else (42,)
+    scores, features, times = zip(*(forward_seed(name, seed, source) for seed in seeds))
+    logits = average_logits(scores) if all_seeds else scores[0]
+    row, probs = decision(logits, profile[name], LABELS)
+    overlay = None
+    if not row['abstained']:
+        overlay = heatmap(logits[int(probs.argmax())], features, image)
+    row.update(id=name, inference_ms=round(sum(times), 1), overlay=overlay)
+    return row, probs
+
+
+def combine(probabilities, *, zscore=False, all_seeds=False):
+    # Votes count architectures, not individual training seeds.
+    stack = torch.stack(probabilities)
+    mean = stack.mean(0)
+    votes = int((stack.argmax(1) == mean.argmax()).sum())
+    profile = all_seed_policy() if all_seeds else (zscore_policy() if zscore else policy())
+    config = profile['ensemble']
+    result, _ = decision(mean.clamp_min(1e-12).log(), config, LABELS, agreement=votes)
+    result.update(agreement=votes, min_agreement=config['min_agreement'])
+    return result
+
+
+def analyze(data, names, *, zscore=False, all_seeds=False):
+    if zscore and all_seeds:
+        raise ValueError('Experimental Z-score has only been calibrated for seed 42.')
+    with LOCK:
+        image = decode(data)
+        screen_image(image, policy()['screen'])
+        normalized = normalize_foreground(image) if zscore else None
+        rows, probs = zip(*(predict(name, image, normalized=normalized, all_seeds=all_seeds)
+                            for name in names))
+        result = {'models': rows, 'screen': 'passed', 'zscore': zscore,
+                  'seeds': SEEDS if all_seeds else (42,)}
+        if len(rows) > 1:
+            result['ensemble'] = combine(probs, zscore=zscore, all_seeds=all_seeds)
+        return result

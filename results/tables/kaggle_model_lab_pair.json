@@ -1,0 +1,27 @@
+{
+  "checkpoint_sha256": {
+    "kaggle_cnn_unique_clean_s42_f0_best.pt": "3629b16d2b7359e938a4f864356f4b8904e0e79479ac1aa580b74011a338839d",
+    "kaggle_resnet18_unique_clean_s42_f0_best.pt": "08c178a952d0d4d269604f071b5d5dc7f348ca93e8ee38f5268abc749efa6143",
+    "kaggle_mobilenetv2_unique_clean_s42_f0_best.pt": "d3d2811a70bcacd375dba1207eb9de5cc26efec75209dcc5757fe372e8475565"
+  },
+  "split_sha256": "b3d8c6396c0c855067e595bd5468b1c6f907ef1bb3ed14e974e1c5612c0f4ad8",
+  "selection": "Rank the single models and equal-weight pairs by validation macro-F1 using release checkpoints.",
+  "test_source": "The published per-image test probability CSVs on the same frozen seed-42 split.",
+  "test": {
+    "candidates": [
+      "cnn",
+      "mobilenetv2",
+      "resnet18"
+    ],
+    "pair": [
+      "mobilenetv2",
+      "resnet18"
+    ],
+    "baseline": "resnet18",
+    "weakest_class": "pituitary",
+    "baseline_macro_f1": 0.9560232311498462,
+    "macro_f1": 0.9709892877142284,
+    "baseline_recall": 0.9239130434782609,
+    "recall": 0.9456521739130435
+  }
+}

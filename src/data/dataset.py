@@ -1,4 +1,4 @@
-"""PyTorch Dataset backed by frozen split CSVs and cached/raw grayscale MRI slices."""
+"""PyTorch Dataset backed by frozen split CSVs and cached/raw Kaggle MRI images."""
 
 from __future__ import annotations
 
@@ -23,10 +23,9 @@ class BrainMRIDataset(Dataset):
         split_path: str | Path,
         split: str,
         fold: int = 0,
-        dataset_filter: str | None = None,
+        dataset_filter: str | None = "kaggle",
         cache_dir: str | Path | None = "data/processed/cache_224",
         transform: Callable[[torch.Tensor], torch.Tensor] | None = None,
-        percentile: float = 99.5,
         image_size: int = 224,
         max_samples: int | None = None,
         subset_seed: int = 42,
@@ -38,7 +37,6 @@ class BrainMRIDataset(Dataset):
         self.split = split
         self.fold = int(fold)
         self.transform = transform
-        self.percentile = float(percentile)
         self.image_size = int(image_size)
         self.cache_dir = resolve_path(cache_dir, self.root) if cache_dir is not None else None
 
@@ -83,7 +81,7 @@ class BrainMRIDataset(Dataset):
                 return np.load(npy_path).astype(np.float32)
 
         raw_abs = resolve_path(self.paths[idx], self.root)
-        img_01 = load_grayscale_01(raw_abs, ds_name, percentile=self.percentile)
+        img_01 = load_grayscale_01(raw_abs, ds_name)
         return resize_224(img_01, image_size=self.image_size)
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, int, str]:

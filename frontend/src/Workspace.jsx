@@ -1,105 +1,77 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Crosshair, Database, FlaskConical, ImageUp, Layers, ScanLine, X } from 'lucide-react';
-import illustration from './assets/brain-illustration.webp';
-import { DatasetLab, ModelLab } from './ResearchLabs.jsx';
-import { percent, requestResearch, useResearch } from './researchApi.js';
-import { downloadFile, predictionReport } from './predictionReport.js';
-import { cleanScan, predictionCsv } from './scanUpload.js';
+import { ArrowRight, ImageUp, Layers, ScanLine, X } from 'lucide-react';
+import ScanResults from './ScanResults.jsx';
+import EvaluationLab from './EvaluationLab.jsx';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
-import { ScanGallery, SegmentationViewer } from './ScanReview.jsx';
 
 const tabs = [
   { id: 'analysis', label: 'MRI Analysis', icon: ScanLine },
   { id: 'models', label: 'Model Lab', icon: Layers },
-  { id: 'datasets', label: 'Dataset Lab', icon: Database },
 ];
 
-const modelNames = { cnn: 'Custom CNN', resnet18: 'ResNet18', mobilenetv2: 'MobileNetV2' };
-const explanationNames = { gradcam: 'Grad-CAM', occlusion: 'Occlusion' };
-const className = (label) => label === 'notumor' ? 'No tumour' : label;
-const tasks = {
-  presence: { title: 'Tumour or no tumour?', track: 'kaggle', note: 'Kaggle models include a No tumour class.' },
-  type: { title: 'Classify tumour type', track: 'kaggle', note: 'Kaggle models distinguish glioma, meningioma, pituitary tumour and no tumour.' },
-};
+const models = [
+  { id: 'cnn', name: 'Custom CNN', role: 'Baseline', description: '4-stage single-channel convolutional network trained from scratch on Kaggle MRI slices.' },
+  { id: 'resnet18', name: 'ResNet18', role: 'Transfer learning', description: 'ImageNet-pretrained residual network fine-tuned for 4-class Kaggle MRI classification.' },
+  { id: 'mobilenetv2', name: 'MobileNetV2', role: 'Lightweight transfer learning', description: 'Compact pretrained convolutional network for accuracy and latency comparisons.' },
+  { id: 'convnextv2_tiny', name: 'ConvNeXt V2-Tiny', role: 'Modern ConvNet', description: 'Global Response Normalization (GRN) convolutional architecture suited for MedCAM explainability.' },
+  { id: 'medvit_v2', name: 'MedViT V2', role: 'Medical hybrid Transformer', description: 'KAN-integrated hierarchical CNN/Transformer with Dilated Neighborhood Attention.' },
+  { id: 'mobilenetv4_conv_medium', name: 'MobileNetV4-Conv-Medium', role: 'Efficient modern ConvNet', description: 'High-accuracy, low-latency architecture benchmarked with MedCAM explanations.' },
+  { id: 'dinov3_convnext_tiny', name: 'DINOv3 ConvNeXt-Tiny', role: 'Foundation backbone', description: 'Self-supervised DINOv3 vision foundation backbone adapted for brain MRI.' },
+];
 
-function withPresence(result, task) {
-  if (task !== 'presence' || !result.classes?.includes('notumor')) return result;
-  return { ...result, tumour_presence: result.abstained ? '' : result.predicted === 'notumor' ? 'No tumour' : 'Tumour present' };
-}
-
-function SelectiveMetrics({ result }) {
-  const metrics = result.selective_metrics;
-  if (!metrics) return null;
-  const risk = (accuracy) => percent(accuracy == null ? null : 1 - accuracy);
-  return <>
-    <p>Confidence threshold {percent(result.threshold)}. Across {metrics.n_test} held-out slices, the confidence rule accepted {percent(metrics.test_coverage)} with {risk(metrics.test_accepted_accuracy)} error among accepted predictions.</p>
-    {metrics.image_screen && <p>With image screening, coverage was {percent(metrics.image_screen.test_coverage)} and error among accepted predictions was {risk(metrics.image_screen.test_accepted_accuracy)}.</p>}
-  </>;
-}
-
-function ClassScores({ result }) {
-  return <ul className="class-scores">{result.classes.map((label, index) => (
-    <li key={label}><span>{className(label)}</span><strong>{percent(result.probabilities[index])}</strong></li>
-  ))}</ul>;
-}
-
-function TrustPanel({ screening }) {
-  return <details open>
-    <summary>How to trust this result</summary>
-    <p>Confidence is the score of the top class. When calibration is available, scores are adjusted using held-out validation slices. They can still be unreliable on unfamiliar images.</p>
-    <p>{screening ? 'The image screen checks similarity to reference slices and may miss unfamiliar images.' : 'An image screen is unavailable for this dataset.'} Low calibrated confidence causes the model to abstain.</p>
-    <p>Grad-CAM highlights regions that influenced the class score. Occlusion tests how the score changes when patches are covered. Both can highlight background and scan artefacts.</p>
-  </details>;
-}
-
-function Analysis({ sample, setSample }) {
-  const [scans, setScans] = useState([]);
-  const previewScan = scans.find((scan) => scan.blob);
-  const file = previewScan?.blob;
+const names = Object.fromEntries(models.map(({ id, name }) => [id, name]));
+function Analysis({ sample, setSample, available }) {
+  const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
-  const { data: availableModels, error: modelError, loading: loadingModels, reload: reloadModels } = useResearch('/models');
-  const [selection, setSelection] = useState('');
-  const [task, setTask] = useState('type');
-  const [result, setResult] = useState(null);
-  const [comparison, setComparison] = useState(null);
-  const [batch, setBatch] = useState([]);
-  const [overlay, setOverlay] = useState(null);
-  const [segmentation, setSegmentation] = useState(null);
-  const { data: segmentationStatus } = useResearch('/segmentation');
-  const [pending, setPending] = useState('');
-  const modelKey = (entry) => `${entry.dataset_track}/${entry.model_id}`;
-  const supportedModels = availableModels?.filter((entry) => entry.dataset_track === tasks[task].track);
-  const chosen = supportedModels?.find((entry) => modelKey(entry) === selection) ?? supportedModels?.[0];
-  const canSegment = task === 'segment' && segmentationStatus?.available;
-  const [overlaid, setOverlaid] = useState(true);
+  const [model, setModel] = useState('mobilenetv2');
+  const [results, setResults] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [overlaid, setOverlaid] = useState(false);
   const input = useRef(null);
-  const analysisHeading = useRef(null);
   const uploadRequest = useRef(0);
-  const analysisRequest = useRef(null);
+  const active = useRef(null);
 
-  useEffect(() => () => analysisRequest.current?.abort(), []);
-
-  function clearResult() {
-    analysisRequest.current?.abort();
-    analysisRequest.current = null;
-    setResult(null);
-    setComparison(null);
-    setBatch([]);
-    setOverlay(null);
-    setSegmentation(null);
-    setPending('');
+  function reset() {
+    active.current?.abort();
+    setResults(null);
+    setOverlaid(false);
+    setBusy(false);
+    setError('');
   }
+  useEffect(() => () => active.current?.abort(), []);
 
-  useEffect(() => {
-    if (sample) {
-      uploadRequest.current += 1;
-      setScans([]);
-      setError('');
-      setOverlaid(true);
+  async function run(compare) {
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    setBusy(true);
+    setError('');
+    setResults(null);
+    setOverlaid(false);
+    try {
+      let body = file;
+      if (sample) {
+        const example = await fetch('/api/sample', { signal });
+        if (!example.ok) throw new Error('Local sample unavailable. Choose a scan instead.');
+        body = await example.blob();
+      }
+      const query = new URLSearchParams({ all_seeds: 'true' });
+      if (!compare) query.set('model', model);
+      const endpoint = (compare ? '/api/compare?' : '/api/predict?') + query;
+      const response = await fetch(endpoint, { method: 'POST', body, signal });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail?.message || data.detail || 'Could not run the models.');
+      if (data.seeds?.join(',') !== '42,123,2026') throw new Error('Restart the server to load all three training seeds.');
+      if (!signal.aborted) setResults(data);
+    } catch (err) {
+      if (!signal.aborted) setError(err instanceof TypeError || err instanceof SyntaxError
+        ? 'Cannot reach the local inference API. Start the server and retry.' : err.message);
+    } finally {
+      if (!signal.aborted) setBusy(false);
     }
-  }, [sample]);
+  }
 
   useEffect(() => {
     if (!file) {
@@ -111,184 +83,64 @@ function Analysis({ sample, setSample }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  async function selectFiles(nextFiles) {
-    if (!nextFiles.length) return;
+  async function selectFile(nextFile) {
+    if (!nextFile) return;
     const request = ++uploadRequest.current;
-    clearResult();
-    setScans([]);
+    reset();
+    setFile(null);
     setSample(false);
-    setError('');
-    if (nextFiles.length > 20) {
-      setError('Choose up to 20 scans per batch.');
+
+    if (!['image/png', 'image/jpeg'].includes(nextFile.type)) {
+      setError('Choose a PNG or JPEG image.');
       return;
     }
-    const cleaned = [];
-    for (const scan of nextFiles) {
-      try {
-        cleaned.push({ name: scan.name, blob: await cleanScan(scan) });
-      } catch (error) {
-        cleaned.push({ name: scan.name, error: error.message || 'This image could not be opened.' });
-      }
-      if (request !== uploadRequest.current) return;
+    if (nextFile.size > 10 * 1024 * 1024) {
+      setError('Choose an image under 10 MB.');
+      return;
     }
-    if (cleaned.length === 1 && cleaned[0].error) setError(cleaned[0].error);
-    else setScans(cleaned);
+
+    try {
+      const bitmap = await createImageBitmap(nextFile);
+      bitmap.close();
+      if (request !== uploadRequest.current) return;
+      setFile(nextFile);
+      setSample(false);
+    } catch {
+      if (request === uploadRequest.current) setError('This image could not be opened.');
+    }
   }
 
   function openSample() {
     uploadRequest.current += 1;
-    clearResult();
-    setScans([]);
-    setError('');
-    setOverlaid(true);
+    setFile(null);
+    reset();
     setSample(true);
   }
 
   function clearPreview() {
     uploadRequest.current += 1;
-    clearResult();
-    setScans([]);
+    setFile(null);
     setSample(false);
-    setError('');
+    reset();
   }
 
-  function chooseTask(next) {
-    if (task === next) return;
-    uploadRequest.current += 1;
-    clearResult();
-    setError('');
-    setSelection('');
-    setTask(next);
-  }
-
-  async function runExample(example) {
-    const request = ++uploadRequest.current;
-    const exampleTask = tasks[example.task] ? example.task : task;
-    const candidates = availableModels?.filter((entry) => entry.dataset_track === tasks[exampleTask].track);
-    const model = example.model ? candidates?.find((entry) => modelKey(entry) === example.model)
-      : candidates?.find((entry) => modelKey(entry) === selection) ?? candidates?.[0];
-    clearResult();
-    setScans([]);
-    setSample(false);
-    setError('');
-    setTask(exampleTask);
-    setSelection(model ? modelKey(model) : '');
-    setPending('example');
-    analysisHeading.current?.focus();
-    try {
-      const response = await fetch(example.image);
-      if (!response.ok) throw new Error('The sample image could not be loaded.');
-      const blob = await response.blob();
-      if (uploadRequest.current !== request) return;
-      setScans([{ ...example, name: example.title, blob }]);
-      if (exampleTask === 'segment' ? !segmentationStatus?.available : !model) {
-        setError('The checkpoint for this sample and task is unavailable.');
-        setPending('');
-        return;
-      }
-      await analyze(exampleTask === 'segment' ? 'segment' : 'predict', { blob, model, taskId: exampleTask, single: true });
-    } catch (error) {
-      if (uploadRequest.current === request) {
-        setError(error.message || 'The sample image could not be loaded.');
-        setPending('');
-      }
-    }
-  }
-
-  async function analyze(method, { blob = file, model = chosen, taskId = task, single = scans.length === 1 } = {}) {
-    if (method === 'segment' ? !segmentationStatus?.available || !single || !blob
-      : !model || (method === 'batch' ? scans.length < 2 : !blob)) return;
-    analysisRequest.current?.abort();
-    const controller = new AbortController();
-    analysisRequest.current = controller;
-    setPending(method);
-    setError('');
-    function send(path, inputBlob, explanation) {
-      const data = new FormData();
-      data.set('file', inputBlob, 'scan.png');
-      if (path !== '/segment') {
-        data.set('model_id', model.model_id);
-        data.set('dataset_track', model.dataset_track);
-      }
-      if (explanation) data.set('method', explanation);
-      return requestResearch(path, { method: 'POST', body: data, signal: controller.signal });
-    }
-    try {
-      if (method === 'batch') {
-        const rows = [];
-        const identity = { model_id: model.model_id, dataset_track: model.dataset_track };
-        for (const scan of scans) {
-          try {
-            rows.push(scan.error ? { ...identity, name: scan.name, error: scan.error }
-              : { ...withPresence(await send('/predict', scan.blob), taskId), name: scan.name });
-          } catch (error) {
-            if (controller.signal.aborted) return;
-            rows.push({ ...identity, name: scan.name, error: error.message });
-          }
-          if (analysisRequest.current !== controller) return;
-          setBatch([...rows]);
-        }
-        return;
-      }
-      if (method === 'report') {
-        const explanation = result.abstained ? null : overlay ?? await send('/explain', blob, 'gradcam');
-        if (analysisRequest.current !== controller) return;
-        exportReport(model.dataset_track, [{ ...result, ...explanation }]);
-        return;
-      }
-      const response = await (method === 'predict' ? send('/predict', blob)
-        : method === 'compare' ? send('/compare', blob)
-          : method === 'segment' ? send('/segment', blob) : send('/explain', blob, method));
-      if (analysisRequest.current !== controller) return;
-      if (method === 'predict') setResult(withPresence(response, taskId));
-      else if (method === 'compare') setComparison({
-        ...response,
-        models: Object.fromEntries(Object.entries(response.models).map(([id, value]) => [id, withPresence(value, taskId)])),
-        ensemble: response.ensemble ? withPresence(response.ensemble, taskId) : null,
-      });
-      else if (method === 'segment') setSegmentation(response);
-      else {
-        setSegmentation(null);
-        setOverlay(response);
-      }
-    } catch (error) {
-      if (analysisRequest.current === controller && !controller.signal.aborted) setError(error.message);
-    } finally {
-      if (analysisRequest.current === controller) setPending('');
-    }
-  }
-
-  function exportBatch() {
-    downloadFile(predictionCsv(batch), 'text/csv;charset=utf-8', 'brainscan-predictions.csv');
-  }
-
-  function exportReport(dataset, records) {
-    downloadFile(predictionReport(dataset, records), 'text/html;charset=utf-8', 'brainscan-research-report.html');
-  }
-
-  const image = sample ? illustration : overlay ? `data:image/png;base64,${overlay.overlay_png_base64}` : preview;
+  const image = sample && available ? '/api/sample' : preview;
+  const selectedResult = results?.models.find(row => row.id === model);
+  const overlay = selectedResult?.overlay;
 
   return (
+    <>
     <div className="analysis-grid">
       <section className="analysis-controls" aria-labelledby="analysis-title">
-        <h2 id="analysis-title" ref={analysisHeading} tabIndex={-1}>MRI Analysis</h2>
-        <p>Choose a task, then upload a de-identified scan or run a public sample.</p>
-        <fieldset className="task-picker">
-          <legend>What do you want to explore?</legend>
-          {Object.entries(tasks).map(([id, item]) => <label key={id}>
-            <input type="radio" name="analysis-task" value={id} checked={task === id} onChange={() => chooseTask(id)} />
-            <span>{item.title}</span>
-          </label>)}
-        </fieldset>
-        <p>{tasks[task].note}</p>
+        <h2 id="analysis-title">Add a scan</h2>
+        <p>Use one de-identified brain MRI slice. Avoid screenshots, montages and annotations.</p>
         <input
           ref={input}
           type="file"
           accept="image/png,image/jpeg"
-          multiple
           hidden
           onChange={(event) => {
-            void selectFiles(Array.from(event.target.files ?? []));
+            void selectFile(event.target.files?.[0]);
             event.target.value = '';
           }}
         />
@@ -301,90 +153,37 @@ function Analysis({ sample, setSample }) {
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
-            void selectFiles(Array.from(event.dataTransfer.files));
+            void selectFile(event.dataTransfer.files[0]);
           }}
         >
           <ImageUp size={21} aria-hidden="true" />
-          <span><strong>Choose or drop scans</strong><small>PNG or JPEG · 10 MB each · up to 20</small></span>
-          <ArrowUpRight size={16} aria-hidden="true" />
+          <span><strong>Choose or drop a scan</strong><small>8-bit PNG or JPEG · up to 10 MB</small></span>
         </button>
-        <p className="upload-privacy">Use de-identified images. This browser removes metadata before upload, and the demo does not retain scans.</p>
+        {available && <button className="text-button" type="button" onClick={openSample}>Use example scan</button>}
+        {sample && available === false && <p>Example scan unavailable. Choose a local file above.</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        {task !== 'segment' && <div className="field">
+        <div className="field">
           <label htmlFor="model">Model</label>
-          <select id="model" disabled={!chosen || pending === 'example'} value={chosen ? modelKey(chosen) : ''} onChange={(event) => {
-            clearResult();
-            setError('');
-            setSelection(event.target.value);
-          }}>
-            {!chosen && <option value="">{modelError || (availableModels ? 'No checkpoints installed for this task' : 'Loading models…')}</option>}
-            {supportedModels?.map((entry) => <option key={modelKey(entry)} value={modelKey(entry)}>
-              {modelNames[entry.model_id]} · {entry.dataset_track === 'figshare' ? 'Figshare' : 'Kaggle'}
-            </option>)}
-            {availableModels && Object.entries(modelNames).filter(([id]) => !supportedModels.some(
-              (entry) => entry.model_id === id
-            )).map(([id, label]) => <option key={`missing/${id}`} disabled>
-              {label} · checkpoint unavailable
-            </option>)}
+          <select id="model" value={model} onChange={(event) => { reset(); setModel(event.target.value); }}>
+            {models.map(({ name, id }) => <option value={id} key={id}>{name}</option>)}
           </select>
-          <button className="text-button model-refresh" type="button" disabled={loadingModels || Boolean(pending)}
-            onClick={reloadModels}>{loadingModels ? 'Checking available models…' : 'Refresh available models'}</button>
-          {modelError && availableModels && <p className="error" role="status">{modelError}</p>}
-        </div>}
-        {task !== 'segment' && chosen?.image_screen && <p>Image screening is active for this dataset.</p>}
-        <div className="analysis-result">
-          {task !== 'segment' && <><button className="text-button" type="button" disabled={scans.length !== 1 || !chosen || Boolean(pending)} onClick={() => void analyze('predict')}>
-            {pending === 'predict' ? 'Analyzing…' : 'Run model'}
-          </button>
-          <button className="text-button" type="button" disabled={scans.length !== 1 || !chosen || Boolean(pending)} onClick={() => void analyze('compare')}>
-            {pending === 'compare' ? 'Comparing…' : 'Compare models'}
-          </button></>}
-          {canSegment && <button className="text-button" type="button" disabled={scans.length !== 1 || !file || Boolean(pending)}
-            aria-pressed={Boolean(segmentation)} onClick={() => segmentation ? setSegmentation(null) : void analyze('segment')}>
-            {pending === 'segment' ? 'Generating U-Net mask…' : segmentation ? 'Hide U-Net mask' : 'Run U-Net segmentation'}
-          </button>}
-          {task === 'segment' && segmentationStatus && !canSegment && <p>U-Net checkpoint unavailable.</p>}
-          {task === 'segment' && scans.length > 1 && <p>Choose one slice to run segmentation.</p>}
-          {pending === 'example' && <p role="status">Loading the example…</p>}
-          {segmentation && <p role="status">
-            {segmentation.mask_present ? 'U-Net highlighted a region in this slice.' : 'U-Net returned an empty mask.'}
-            {' '}This Figshare pilot estimates a region and can miss or misplace it.
-          </p>}
-          {task !== 'segment' && scans.length > 1 && <button className="text-button" type="button" disabled={!chosen || Boolean(pending)} onClick={() => { setBatch([]); void analyze('batch'); }}>
-            {pending === 'batch' ? `Analyzing ${batch.length} of ${scans.length}…` : `Run batch of ${scans.length}`}
-          </button>}
-          {batch.length > 0 && (
-            <div aria-live="polite">
-              <ul>{batch.map((row, index) => <li key={index}><span>{row.name}</span><span>{row.error || (row.abstained ? 'Model abstained' : row.tumour_presence || `${className(row.predicted)} · ${percent(row.confidence)}`)}</span></li>)}</ul>
-              <button type="button" className="text-button" disabled={Boolean(pending)} onClick={exportBatch}>Export predictions as CSV</button>
-            </div>
-          )}
-          {result && (
-            <div aria-live="polite">
-              {result.abstained ? <p role="status">Model abstained. Its score was below the validation threshold.</p> : <>
-                {result.tumour_presence && <p>Model prediction <strong>{result.tumour_presence}</strong></p>}
-                <p>{result.tumour_presence ? 'Top class' : 'Model prediction'} <strong>{className(result.predicted)} · {percent(result.confidence)}</strong></p>
-                <p>{result.calibrated ? 'Calibrated probabilities' : 'Uncalibrated model scores'}</p>
-                <ClassScores result={result} />
-              </>}
-              <SelectiveMetrics result={result} />
-              <button className="text-button" type="button" disabled={Boolean(pending)} onClick={() => void analyze('report')}>
-                {pending === 'report' ? 'Preparing report…' : 'Download research report'}
-              </button>
-            </div>
-          )}
         </div>
-        {(result || comparison) && <TrustPanel screening={chosen?.image_screen} />}
-        <button className="text-button" type="button" onClick={openSample}>
-          Load illustrative example <ArrowRight size={15} aria-hidden="true" />
-        </button>
+        <div className="seed-summary">
+          <strong>All seeds</strong><span>42 · 123 · 2026</span>
+          <small>Each model averages three predictions with equal weight.</small>
+        </div>
+        <div className="run-actions">
+          <button className="primary" disabled={!image || busy} onClick={() => run(false)}>Run model <ArrowRight size={16} aria-hidden="true" /></button>
+          <button className="text-button" disabled={!image || busy} onClick={() => run(true)}>Compare all 7 models</button>
+        </div>
+        {busy && <p role="status">Averaging three seeds per model… The first run may take longer.</p>}
       </section>
 
       <section className="preview" aria-labelledby="preview-title">
         <header className="preview-header">
-          <h3 id="preview-title"><Activity size={16} aria-hidden="true" /> Scan viewer</h3>
-          {(image || scans.length > 0) && (
-            <button className="icon-button" type="button" onClick={clearPreview} aria-label="Clear scan viewer">
+          <h3 id="preview-title">Scan preview</h3>
+          {image && (
+            <button className="icon-button" type="button" onClick={clearPreview} aria-label="Remove scan">
               <X size={18} aria-hidden="true" />
             </button>
           )}
@@ -392,70 +191,50 @@ function Analysis({ sample, setSample }) {
         <div className="preview-body">
           {image ? (
             <>
-              {segmentation ? <SegmentationViewer result={segmentation} outline={previewScan?.outline} />
-                : <img className={sample && !overlaid ? 'grayscale' : undefined} src={image} alt={sample ? 'Illustrative axial brain scan' : overlay ? `Selected scan with ${explanationNames[overlay.method]} overlay` : 'Selected image preview'} />}
+              <img src={overlaid && overlay ? 'data:image/png;base64,' + overlay : image}
+                alt={overlaid && overlay ? 'Grad-CAM overlay for ' + names[model] : 'Selected scan'} />
               <div className="preview-caption">
-                <span aria-live="polite">{sample ? 'Illustration · no model output' : previewScan?.name}</span>
-                {sample && (
-                  <button className="overlay-button" type="button" aria-pressed={overlaid} onClick={() => setOverlaid(!overlaid)}>Show colour</button>
+                <span aria-live="polite">{sample ? 'Kaggle test slice · Tr-gl_1022' : file?.name}</span>
+                {overlay && (
+                  <button className="overlay-button" type="button" aria-pressed={overlaid} onClick={() => setOverlaid(!overlaid)}>{overlaid ? 'Show original' : 'Show Grad-CAM'}</button>
                 )}
-                {result && !result.abstained && Object.entries(explanationNames).map(([method, label]) => (
-                  <button key={method} className="overlay-button" type="button" disabled={Boolean(pending)}
-                    aria-pressed={!segmentation && overlay?.method === method}
-                    onClick={() => {
-                      if (overlay?.method === method) {
-                        if (segmentation) setSegmentation(null);
-                        else setOverlay(null);
-                      } else void analyze(method);
-                    }}>
-                    {pending === method ? `Generating ${label}…` : `${!segmentation && overlay?.method === method ? 'Hide' : 'Show'} ${label}`}
-                  </button>
-                ))}
               </div>
             </>
           ) : (
-            <div className="preview-empty">
-              <Crosshair size={38} strokeWidth={1} aria-hidden="true" />
-              <p>No scan selected</p>
-            </div>
+            <p className="preview-empty">No scan selected</p>
           )}
         </div>
-        <p className="preview-note">Research prototype · not for clinical use.</p>
+        {results && <p className="preview-note" role="status">{overlay
+          ? 'Warm areas influenced the top class across the three seeds. Grad-CAM does not outline a tumour.'
+          : 'Heatmap unavailable for this result.'}</p>}
       </section>
-      <ScanGallery onRun={runExample} kaggleOnly />
-      {comparison && (
-        <section className="model-comparison" aria-label="Side-by-side model outputs">
-          <h3>Same scan · {comparison.dataset_track === 'figshare' ? 'Figshare' : 'Kaggle'}</h3>
-          <div className="lab-cards">
-            {Object.entries(modelNames).map(([id, name]) => {
-              const record = comparison.models[id];
-              return <article key={id}>
-                <h4>{name}</h4>
-                {record?.abstained ? <p>Model abstained at the validation threshold.</p> : record ? <>
-                  {record.tumour_presence && <p><strong>{record.tumour_presence}</strong></p>}
-                  <p>{className(record.predicted)} · {percent(record.confidence)}</p>
-                  <p>{record.calibrated ? 'Calibrated probabilities' : 'Uncalibrated scores'}</p>
-                  <ClassScores result={record} />
-                  <SelectiveMetrics result={record} />
-                  <img src={`data:image/png;base64,${record.overlay_png_base64}`} alt={`Grad-CAM for ${name}`} />
-                </> : <p>Checkpoint unavailable</p>}
-              </article>;
-            })}
-            {comparison.ensemble && <article>
-              <h4>Three-model average</h4>
-              {comparison.ensemble.tumour_presence && <p><strong>{comparison.ensemble.tumour_presence}</strong></p>}
-              <p>{className(comparison.ensemble.predicted)} · {percent(comparison.ensemble.confidence)}</p>
-              <ClassScores result={comparison.ensemble} />
-            </article>}
-          </div>
-          {!comparison.ensemble && <p>The average requires three available models and is withheld if any model abstains.</p>}
-          <button className="text-button" type="button" onClick={() => exportReport(comparison.dataset_track,
-            [...Object.values(comparison.models), ...(comparison.ensemble ? [comparison.ensemble] : [])])}>
-            Download comparison report
-          </button>
-        </section>
-      )}
     </div>
+    {results && <ScanResults results={results} selected={model} names={names}
+      select={id => { setModel(id); setOverlaid(true); }} />}
+    </>
+  );
+}
+
+function ModelLab({ metrics }) {
+  return (
+    <section className="lab-content" aria-labelledby="model-lab-title">
+      <h2 id="model-lab-title">Model benchmarks</h2>
+      <p>Three-seed predictions · 408 held-out images before screening. Related patient slices may cross partitions.</p>
+      <div className="lab-cards">
+        {models.map(({ id, name, role, description }) => (
+          <article key={name}>
+            <p className="eyebrow">{role}</p>
+            <h3>{name}</h3>
+            <p>{description}</p>
+            <span className="pending"> {metrics?.[id] ? (metrics[id].accuracy * 100).toFixed(2) + '% accuracy · ' + metrics[id].f1.toFixed(4) + ' macro F1' : 'Metrics unavailable'}</span>
+          </article>
+        ))}
+      </div>
+      <details className="evaluation-details">
+        <summary>Detailed evaluation reports · original seed 42</summary>
+        <EvaluationLab names={names} />
+      </details>
+    </section>
   );
 }
 
@@ -463,6 +242,17 @@ export default function Workspace() {
   const query = new URLSearchParams(window.location.search);
   const [activeTab, setActiveTab] = useState(() => tabs.find(({ id }) => id === query.get('tab'))?.id ?? 'analysis');
   const [sample, setSample] = useState(() => query.get('example') === '1');
+
+  const [health, setHealth] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    fetch('/api/health', options).then(r => r.json()).then(setHealth)
+      .catch(() => { if (!controller.signal.aborted) setHealth({ sample: false }); });
+    fetch('/api/results/summary?all_seeds=true', options).then(r => r.json()).then(setMetrics).catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   function handleTabKey(event, index) {
     const nextIndex = {
@@ -479,15 +269,14 @@ export default function Workspace() {
   }
 
   return (
-    <div id="top" className="workspace-page">
+    <div id="top">
       <a className="skip-link" href="#workspace">Skip to workspace</a>
       <SiteHeader workspace />
       <main className="workspace-band">
         <section id="workspace" className="workspace shell" aria-labelledby="workspace-title" tabIndex={-1}>
-          <a className="workspace-back" href="/"><ArrowLeft size={15} aria-hidden="true" /> Back to overview</a>
           <div className="workspace-heading">
             <h1 id="workspace-title">Research workspace</h1>
-            <p><FlaskConical size={15} aria-hidden="true" /> Research prototype · not for clinical use</p>
+            {health && health.policy_version !== 1 && <p role="status">Analysis server unavailable</p>}
           </div>
           <div className="workspace-surface">
             <div className="tabs" role="tablist" aria-label="Research tools">
@@ -503,13 +292,10 @@ export default function Workspace() {
               ))}
             </div>
             <div id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden={activeTab !== 'analysis'}>
-              <Analysis sample={sample} setSample={setSample} />
+              <Analysis available={health?.sample} sample={sample} setSample={setSample} />
             </div>
             <div id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden={activeTab !== 'models'} tabIndex={0}>
-              <ModelLab />
-            </div>
-            <div id="panel-datasets" role="tabpanel" aria-labelledby="tab-datasets" hidden={activeTab !== 'datasets'} tabIndex={0}>
-              <DatasetLab />
+              <ModelLab metrics={metrics} />
             </div>
           </div>
         </section>

@@ -1,4 +1,4 @@
-"""Inventory Figshare (converted PNGs) and Kaggle raw folders into a unified manifest."""
+"""Inventory Kaggle raw brain MRI folders into a unified manifest and dataset card."""
 
 from __future__ import annotations
 
@@ -17,26 +17,18 @@ from src.utils.config import get_env_metadata, get_project_root, load_config, re
 from src.utils.io import ensure_dir, sha256_file, write_json
 
 
-def figshare_uint16_to_uint8(arr_u16: np.ndarray, percentile: float = 99.5) -> np.ndarray:
-    """Scale 16-bit Figshare grayscale array to [0, 255] uint8 via percentile clipping."""
-    arr_f = arr_u16.astype(np.float32)
-    p = float(np.percentile(arr_f, percentile))
-    if p <= 0.0:
-        max_v = float(arr_f.max())
-        p = max_v if max_v > 0.0 else 1.0
-    scaled = np.clip(arr_f / p, 0.0, 1.0)
-    return np.round(scaled * 255.0).astype(np.uint8)
-
-
 def compute_image_hashes_and_stats(
     pil_gray_u8: Image.Image,
     hash_resize: int = 256,
 ) -> dict[str, Any]:
-    """Compute decoded 256x256 SHA-256, pHash, dHash, and intensity/border statistics."""
+    """Compute decoded 256x256 SHA-256, upright & flip/rot180 pHash, dHash, and border statistics."""
     resized = pil_gray_u8.resize((hash_resize, hash_resize), Image.Resampling.BILINEAR)
     arr_256 = np.asarray(resized, dtype=np.uint8)
     decoded_sha256 = hashlib.sha256(arr_256.tobytes()).hexdigest()
     phash_hex = str(imagehash.phash(resized))
+    phash_hflip_hex = str(imagehash.phash(resized.transpose(Image.Transpose.FLIP_LEFT_RIGHT)))
+    phash_vflip_hex = str(imagehash.phash(resized.transpose(Image.Transpose.FLIP_TOP_BOTTOM)))
+    phash_rot180_hex = str(imagehash.phash(resized.transpose(Image.Transpose.ROTATE_180)))
     dhash_hex = str(imagehash.dhash(resized))
 
     arr_orig = np.asarray(pil_gray_u8, dtype=np.float32)
@@ -52,6 +44,9 @@ def compute_image_hashes_and_stats(
     return {
         "decoded_sha256": decoded_sha256,
         "phash": phash_hex,
+        "phash_hflip": phash_hflip_hex,
+        "phash_vflip": phash_vflip_hex,
+        "phash_rot180": phash_rot180_hex,
         "dhash": dhash_hex,
         "pixel_mean": float(arr_orig.mean()),
         "pixel_std": float(arr_orig.std()),
@@ -83,15 +78,11 @@ def evaluate_quality_flags(
 
 
 def run_inventory(config_path: str | Path = "configs/audit.yaml") -> pd.DataFrame:
-    """Inventory Figshare PNGs and Kaggle folders; write manifest and dataset_card.json."""
+    """Inventory Kaggle Brain Tumor MRI folders; write manifest and dataset_card.json."""
     cfg = load_config(config_path)
     root = get_project_root()
     hash_resize = int(cfg["audit"]["hash_resize"])
     qcfg = cfg["audit"]["quality"]
-    pct = float(cfg["preprocessing"]["figshare_percentile"])
-
-    fig_classes = list(cfg["datasets"]["figshare"]["classes"])
-    fig_label_to_id = {c: i for i, c in enumerate(fig_classes)}
 
     kag_classes = list(cfg["datasets"]["kaggle"]["classes"])
     kag_label_to_id = {c: i for i, c in enumerate(kag_classes)}
@@ -100,128 +91,6 @@ def run_inventory(config_path: str | Path = "configs/audit.yaml") -> pd.DataFram
     detail_rows: list[dict[str, Any]] = []
     stat_rows: list[dict[str, Any]] = []
 
-    # 1. Inventory Figshare from figshare_raw_index.csv
-    fig_idx_path = resolve_path(cfg["audit"]["outputs"]["figshare_raw_index"], root)
-    if not fig_idx_path.exists():
-        raise FileNotFoundError(f"Missing {fig_idx_path}. Run convert_figshare.py first.")
-    fig_idx = pd.read_csv(fig_idx_path, dtype={"patient_id": str})
-
-    for row in tqdm(fig_idx.to_dict(orient="records"), total=len(fig_idx), desc="Inventory Figshare"):
-        if bool(row["is_corrupt"]):
-            manifest_rows.append(
-                {
-                    "image_id": row["image_id"],
-                    "dataset": "figshare",
-                    "path": str(row["mat_path"]),
-                    "label": str(row["label"]),
-                    "label_id": -1,
-                    "orig_split": "all",
-                    "patient_id": "",
-                    "group_id": "",
-                    "width": 0,
-                    "height": 0,
-                    "sha256": "",
-                    "phash": "",
-                    "dhash": "",
-                    "is_corrupt": True,
-                    "mask_path": "",
-                }
-            )
-            detail_rows.append(
-                {
-                    "image_id": row["image_id"],
-                    "dataset": "figshare",
-                    "decoded_sha256": "",
-                    "mode": "",
-                    "file_size": 0,
-                    "quality_flags": "unreadable",
-                }
-            )
-            continue
-
-        img_path = resolve_path(str(row["image_png_path"]), root)
-        mask_rel = str(row["mask_png_path"])
-        file_sha = sha256_file(img_path)
-        file_size = img_path.stat().st_size
-
-        try:
-            with Image.open(img_path) as im:
-                orig_mode = im.mode
-                arr_u16 = np.asarray(im)
-            height, width = arr_u16.shape[:2]
-            arr_u8 = figshare_uint16_to_uint8(arr_u16, percentile=pct)
-            pil_u8 = Image.fromarray(arr_u8, mode="L")
-            metrics = compute_image_hashes_and_stats(pil_u8, hash_resize=hash_resize)
-            flags = evaluate_quality_flags(width, height, metrics["pixel_mean"], metrics["pixel_std"], qcfg)
-            is_corrupt = False
-        except Exception:  # noqa: BLE001
-            orig_mode = ""
-            width, height = 0, 0
-            metrics = {
-                "decoded_sha256": "",
-                "phash": "",
-                "dhash": "",
-                "pixel_mean": np.nan,
-                "pixel_std": np.nan,
-                "pixel_min": np.nan,
-                "pixel_max": np.nan,
-                "border_mean": np.nan,
-                "border_std": np.nan,
-            }
-            flags = ["unreadable"]
-            is_corrupt = True
-
-        label = str(row["label"])
-        pid = str(row["patient_id"])
-        manifest_rows.append(
-            {
-                "image_id": row["image_id"],
-                "dataset": "figshare",
-                "path": str(row["image_png_path"]),
-                "label": label,
-                "label_id": fig_label_to_id[label],
-                "orig_split": "all",
-                "patient_id": pid,
-                "group_id": f"figshare_pid_{pid}",
-                "width": int(width),
-                "height": int(height),
-                "sha256": file_sha,
-                "phash": metrics["phash"],
-                "dhash": metrics["dhash"],
-                "is_corrupt": is_corrupt,
-                "mask_path": mask_rel,
-            }
-        )
-        detail_rows.append(
-            {
-                "image_id": row["image_id"],
-                "dataset": "figshare",
-                "decoded_sha256": metrics["decoded_sha256"],
-                "mode": orig_mode,
-                "file_size": int(file_size),
-                "quality_flags": ";".join(flags) if flags else "ok",
-            }
-        )
-        stat_rows.append(
-            {
-                "image_id": row["image_id"],
-                "dataset": "figshare",
-                "label": label,
-                "orig_split": "all",
-                "width": int(width),
-                "height": int(height),
-                "aspect_ratio": float(width / height) if height > 0 else np.nan,
-                "file_size": int(file_size),
-                "pixel_mean": metrics["pixel_mean"],
-                "pixel_std": metrics["pixel_std"],
-                "pixel_min": metrics["pixel_min"],
-                "pixel_max": metrics["pixel_max"],
-                "border_mean": metrics["border_mean"],
-                "border_std": metrics["border_std"],
-            }
-        )
-
-    # 2. Inventory Kaggle folders
     kaggle_root = resolve_path(cfg["paths"]["raw_kaggle"], root)
     kaggle_files: list[tuple[str, str, Path]] = []
     for split_name in ["Training", "Testing"]:
@@ -259,6 +128,9 @@ def run_inventory(config_path: str | Path = "configs/audit.yaml") -> pd.DataFram
             metrics = {
                 "decoded_sha256": "",
                 "phash": "",
+                "phash_hflip": "",
+                "phash_vflip": "",
+                "phash_rot180": "",
                 "dhash": "",
                 "pixel_mean": np.nan,
                 "pixel_std": np.nan,
@@ -294,6 +166,9 @@ def run_inventory(config_path: str | Path = "configs/audit.yaml") -> pd.DataFram
                 "image_id": image_id,
                 "dataset": "kaggle",
                 "decoded_sha256": metrics["decoded_sha256"],
+                "phash_hflip": metrics["phash_hflip"],
+                "phash_vflip": metrics["phash_vflip"],
+                "phash_rot180": metrics["phash_rot180"],
                 "mode": orig_mode,
                 "file_size": int(file_size),
                 "quality_flags": ";".join(flags) if flags else "ok",
@@ -334,41 +209,15 @@ def run_inventory(config_path: str | Path = "configs/audit.yaml") -> pd.DataFram
     details_df.to_csv(details_out, index=False)
     stats_df.to_csv(stats_out, index=False)
 
-    # Build dataset_card.json comparing verified counts vs Project Guide Section 3
-    fig_df = cast(pd.DataFrame, manifest_df.loc[manifest_df["dataset"] == "figshare"])
     kag_df = cast(pd.DataFrame, manifest_df.loc[manifest_df["dataset"] == "kaggle"])
-    fig_det = cast(pd.DataFrame, details_df.loc[details_df["dataset"] == "figshare"])
     kag_det = cast(pd.DataFrame, details_df.loc[details_df["dataset"] == "kaggle"])
-
-    fig_zips = sorted(resolve_path(cfg["paths"]["raw_figshare_zips"], root).glob("*.zip"))
-    fig_archive_hashes = {zp.name: sha256_file(zp) for zp in fig_zips}
-    cvind_path = resolve_path(cfg["paths"]["raw_figshare_zips"], root) / "cvind.mat"
-    if cvind_path.exists():
-        fig_archive_hashes["cvind.mat"] = sha256_file(cvind_path)
 
     kag_train_counts = cast(pd.Series, kag_df.loc[kag_df["orig_split"] == "Training", "label"]).value_counts().to_dict()
     kag_test_counts = cast(pd.Series, kag_df.loc[kag_df["orig_split"] == "Testing", "label"]).value_counts().to_dict()
-    fig_counts = cast(pd.Series, fig_df["label"]).value_counts().to_dict()
 
     dataset_card = {
         "disclaimer": cfg["project"]["disclaimer"],
         "environment": get_env_metadata(),
-        "figshare": {
-            "source_folder": cfg["paths"]["raw_figshare_zips"],
-            "licence": cfg["datasets"]["figshare"]["licence"],
-            "total_images": int(len(fig_df)),
-            "expected_total_section3": int(cfg["datasets"]["figshare"]["expected_total"]),
-            "matches_expected_total": int(len(fig_df)) == int(cfg["datasets"]["figshare"]["expected_total"]),
-            "unique_patients": int(cast(pd.Series, fig_df.loc[fig_df["patient_id"] != "", "patient_id"]).nunique()),
-            "expected_patients_section3": int(cfg["datasets"]["figshare"]["expected_patients"]),
-            "class_counts": {str(k): int(v) for k, v in fig_counts.items()},
-            "expected_class_counts_section3": cfg["datasets"]["figshare"]["expected_counts"],
-            "label_to_id": fig_label_to_id,
-            "corrupt_count": int(cast(pd.Series, fig_df["is_corrupt"]).sum()),
-            "quality_flag_counts": {str(k): int(v) for k, v in cast(pd.Series, fig_det["quality_flags"]).value_counts().to_dict().items()},
-            "image_modes": {str(k): int(v) for k, v in cast(pd.Series, fig_det["mode"]).value_counts().to_dict().items()},
-            "archive_sha256": fig_archive_hashes,
-        },
         "kaggle": {
             "source_folder": cfg["paths"]["raw_kaggle"],
             "version_verified": "v2 (7,200 images)",
@@ -390,16 +239,14 @@ def run_inventory(config_path: str | Path = "configs/audit.yaml") -> pd.DataFram
 
     print(f"Wrote manifest ({len(manifest_df)} rows) -> {manifest_out}")
     print(f"Wrote dataset card -> {card_out}")
-    print("Figshare counts:", dataset_card["figshare"]["class_counts"], "| patients:", dataset_card["figshare"]["unique_patients"])
     print("Kaggle Training counts:", dataset_card["kaggle"]["training_class_counts"])
     print("Kaggle Testing counts:", dataset_card["kaggle"]["testing_class_counts"])
-    print("Quality flags (Figshare):", dataset_card["figshare"]["quality_flag_counts"])
     print("Quality flags (Kaggle):", dataset_card["kaggle"]["quality_flag_counts"])
     return manifest_df
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Inventory Figshare and Kaggle datasets into manifest.")
+    parser = argparse.ArgumentParser(description="Inventory Kaggle brain MRI dataset into manifest.")
     parser.add_argument("--config", default="configs/audit.yaml", help="Path to audit config YAML.")
     args = parser.parse_args()
     run_inventory(args.config)

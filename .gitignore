@@ -1,5 +1,7 @@
 # Virtual environments, caches & editor config
 .venv/
+.venv-web/
+.venv-cache/
 __pycache__/
 *.py[cod]
 /.coverage
@@ -17,7 +19,6 @@ __pycache__/
 # Raw data, processed caches, checkpoints & reports (do not commit raw data or PDFs)
 /data/raw/
 /data/processed/
-FigShare_Dataset/
 Kaggle_Dataset/
 /checkpoints/
 *.pt
@@ -32,9 +33,12 @@ Kaggle_Dataset/
 *.zip
 *.pdf
 !results/figures/*.png
-!results/explainability/figshare_cnn_demo/*.png
+!results/figures/medcam/**/*.png
 !frontend/public/favicon.png
-!frontend/public/research-samples/*.png
 
-# Local model exports
-/results/onnx/
+# Local Kaggle exports duplicate the published results and include run logs
+/kaggle_runs/
+
+# Locally generated evaluation reports
+/frontend/public/evaluation/
+!backend/samples/Tr-gl_1022.jpg

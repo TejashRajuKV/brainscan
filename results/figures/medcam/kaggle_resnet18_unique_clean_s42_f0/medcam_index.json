@@ -1,0 +1,78 @@
+{
+  "model": "resnet18",
+  "backend": "gcam",
+  "samples": [
+    {
+      "image_id": "kaggle_training_glioma_Tr-gl_1022",
+      "true_label": "glioma",
+      "pred_label": "glioma",
+      "pred_prob": 0.9999184608459473,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_training_glioma_Tr-gl_1022_gcam.png"
+    },
+    {
+      "image_id": "kaggle_testing_meningioma_Te-aug-me_22",
+      "true_label": "meningioma",
+      "pred_label": "meningioma",
+      "pred_prob": 0.9999207258224487,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_testing_meningioma_Te-aug-me_22_gcam.png"
+    },
+    {
+      "image_id": "kaggle_testing_notumor_Te-no_105",
+      "true_label": "notumor",
+      "pred_label": "notumor",
+      "pred_prob": 0.9976884126663208,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_testing_notumor_Te-no_105_gcam.png"
+    },
+    {
+      "image_id": "kaggle_training_pituitary_Tr-pi_1012",
+      "true_label": "pituitary",
+      "pred_label": "pituitary",
+      "pred_prob": 0.9999874830245972,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_training_pituitary_Tr-pi_1012_gcam.png"
+    },
+    {
+      "image_id": "kaggle_training_glioma_Tr-gl_1026",
+      "true_label": "glioma",
+      "pred_label": "glioma",
+      "pred_prob": 0.9999527931213379,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_training_glioma_Tr-gl_1026_gcam.png"
+    },
+    {
+      "image_id": "kaggle_testing_meningioma_Te-me_146",
+      "true_label": "meningioma",
+      "pred_label": "meningioma",
+      "pred_prob": 0.9999430179595947,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_testing_meningioma_Te-me_146_gcam.png"
+    },
+    {
+      "image_id": "kaggle_training_notumor_Tr-no_1011",
+      "true_label": "notumor",
+      "pred_label": "notumor",
+      "pred_prob": 0.9999148845672607,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_training_notumor_Tr-no_1011_gcam.png"
+    },
+    {
+      "image_id": "kaggle_testing_pituitary_Te-pi_30",
+      "true_label": "pituitary",
+      "pred_label": "pituitary",
+      "pred_prob": 0.9993957281112671,
+      "layer": "layer4",
+      "backend": "gcam",
+      "overlay_path": "results/figures/medcam/kaggle_resnet18_unique_clean_s42_f0/kaggle_testing_pituitary_Te-pi_30_gcam.png"
+    }
+  ]
+}

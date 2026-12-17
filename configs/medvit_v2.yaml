@@ -1,0 +1,35 @@
+# MedViT V2 training configuration (Kaggle Brain MRI)
+base_config: "configs/base.yaml"
+
+dataset: "kaggle"
+split_file: "data/manifests/splits_kaggle_unique_clean.csv"
+fold: 0
+
+model:
+  name: "medvit_v2"
+  variant: "tiny"
+  in_channels: 3
+  pretrained: false
+  dropout: 0.2
+  freeze_backbone: false
+
+training:
+  batch_size: 32
+  num_workers: 0
+  optimizer: "adamw"
+  lr: 5.0e-4
+  backbone_lr_mult: 1.0
+  weight_decay: 1.0e-2
+  head_warmup_epochs: 0
+  max_epochs: 40
+  patience: 7
+  use_class_weights: true
+  selection_metric: "val_macro_f1"
+  amp: true
+  seeds: [42, 123, 2026]
+
+explainability:
+  library: "medcam"
+  backend: "gcam"
+  layer: "last_feature_layer"
+  num_samples: 8

@@ -1,4 +1,4 @@
-"""Preprocessing, resizing cache, training-only normalization stats, and transforms."""
+"""Preprocessing, resizing cache, training-only normalization stats, and transforms (Kaggle)."""
 
 from __future__ import annotations
 
@@ -22,26 +22,16 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 
 def load_grayscale_01(
     path: str | Path,
-    dataset: str,
-    percentile: float = 99.5,
+    dataset: str = "kaggle",
 ) -> np.ndarray:
-    """Load an image as float32 grayscale in [0, 1] without fitting on val/test."""
+    """Load a Kaggle MRI image as float32 grayscale in [0, 1]."""
+    _ = dataset
     with Image.open(path) as im:
         arr = np.asarray(im)
-
-    if dataset == "figshare" and arr.dtype == np.uint16:
-        arr_f = arr.astype(np.float32)
-        p = float(np.percentile(arr_f, percentile))
-        if p <= 0.0:
-            max_v = float(arr_f.max())
-            p = max_v if max_v > 0.0 else 1.0
-        return np.clip(arr_f / p, 0.0, 1.0).astype(np.float32)
-
-    if arr.ndim == 3:
-        with Image.open(path) as im:
+        if arr.ndim == 3:
             arr_l = np.asarray(im.convert("L"), dtype=np.float32)
-    else:
-        arr_l = arr.astype(np.float32)
+        else:
+            arr_l = arr.astype(np.float32)
 
     if arr_l.max() > 1.0:
         arr_l = arr_l / 255.0
@@ -59,15 +49,17 @@ def cache_processed_images(
     config_path: str | Path = "configs/cnn.yaml",
     force: bool = False,
 ) -> int:
-    """Cache all non-corrupt resized 224x224 [0,1] images as float16 .npy files."""
+    """Cache all non-corrupt Kaggle resized 224x224 [0,1] images as float16 .npy files."""
     cfg = load_config(config_path)
     root = get_project_root()
     image_size = int(cfg["preprocessing"]["image_size"])
-    pct = float(cfg["preprocessing"]["figshare_percentile"])
 
     manifest_path = resolve_path(cfg["paths"]["manifests_dir"], root) / "dataset_manifest.csv"
     manifest_df = pd.read_csv(manifest_path, dtype={"patient_id": str})
-    valid = cast(pd.DataFrame, manifest_df.loc[~manifest_df["is_corrupt"]].copy())
+    valid = cast(
+        pd.DataFrame,
+        manifest_df.loc[(manifest_df["dataset"] == "kaggle") & (~manifest_df["is_corrupt"])].copy(),
+    )
 
     cache_root = resolve_path(cfg["paths"]["cache_224"], root)
     written = 0
@@ -76,7 +68,7 @@ def cache_processed_images(
         out_file = out_dir / f"{row['image_id']}.npy"
         if out_file.exists() and not force:
             continue
-        img_01 = load_grayscale_01(resolve_path(str(row["path"]), root), str(row["dataset"]), percentile=pct)
+        img_01 = load_grayscale_01(resolve_path(str(row["path"]), root), str(row["dataset"]))
         arr_224 = resize_224(img_01, image_size=image_size)
         np.save(out_file, arr_224.astype(np.float16))
         written += 1
@@ -91,7 +83,6 @@ def compute_train_mean_std(
     fold: int = 0,
     cache_dir: Path | None = None,
     root: Path | None = None,
-    percentile: float = 99.5,
     image_size: int = 224,
 ) -> tuple[float, float]:
     """Compute pixel mean and std strictly from training-split images only."""
@@ -114,9 +105,9 @@ def compute_train_mean_std(
             if npy_path.exists():
                 arr = np.load(npy_path).astype(np.float64)
             else:
-                arr = resize_224(load_grayscale_01(resolve_path(raw_path, root), ds_name, percentile), image_size).astype(np.float64)
+                arr = resize_224(load_grayscale_01(resolve_path(raw_path, root), ds_name), image_size).astype(np.float64)
         else:
-            arr = resize_224(load_grayscale_01(resolve_path(raw_path, root), ds_name, percentile), image_size).astype(np.float64)
+            arr = resize_224(load_grayscale_01(resolve_path(raw_path, root), ds_name), image_size).astype(np.float64)
 
         total_sum += float(arr.sum())
         total_sq += float(np.square(arr).sum())
@@ -155,7 +146,6 @@ def get_or_compute_norm_stats(
         fold=fold,
         cache_dir=cache_dir if cache_dir.exists() else None,
         root=root,
-        percentile=float(cfg["preprocessing"]["figshare_percentile"]),
         image_size=int(cfg["preprocessing"]["image_size"]),
     )
     all_stats[key] = {
@@ -169,17 +159,25 @@ def get_or_compute_norm_stats(
     return mean, std
 
 
+def crop_margin(image: torch.Tensor, fraction: float) -> torch.Tensor:
+    """Crop an equal fraction per edge and return to the original resolution."""
+    height, width = image.shape[-2:]
+    top, left = int(height * fraction), int(width * fraction)
+    cropped = image[..., top:height - top, left:width - left]
+    return T.functional.resize(cropped, [height, width], antialias=True)
+
+
 def build_transforms(
     split: str,
     in_channels: int = 1,
-    mean: float | None = 0.2,
-    std: float | None = 0.2,
+    mean: float = 0.2,
+    std: float = 0.2,
+    margin_crop: float = 0.0,
 ) -> T.Compose:
-    """Build deterministic val/test transforms or training-only geometric/intensity transforms.
-
-    Expects a float32 torch.Tensor of shape (1, H, W) in [0, 1].
-    """
-    steps: list[Any] = []
+    """Build deterministic val/test transforms or training-only geometric/intensity transforms."""
+    if not 0 <= margin_crop < 0.5:
+        raise ValueError("margin_crop must be a fraction per edge in [0, 0.5)")
+    steps: list[Any] = [T.Lambda(lambda image: crop_margin(image, margin_crop))] if margin_crop else []
     if split == "train":
         steps.extend(
             [
@@ -192,8 +190,6 @@ def build_transforms(
         raise ValueError(f"Unknown split '{split}'; expected 'train', 'val', or 'test'.")
 
     if in_channels == 1:
-        if mean is None or std is None:
-            raise ValueError("Grayscale normalization requires a training mean and standard deviation")
         steps.append(T.Normalize(mean=[mean], std=[std]))
     elif in_channels == 3:
         steps.append(T.Lambda(lambda x: x.repeat(3, 1, 1)))
@@ -205,7 +201,7 @@ def build_transforms(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Cache 224x224 images and precompute train-only norm stats.")
+    parser = argparse.ArgumentParser(description="Cache 224x224 Kaggle images and precompute train-only norm stats.")
     parser.add_argument("--config", default="configs/cnn.yaml", help="Path to config YAML.")
     parser.add_argument("--force", action="store_true", help="Rebuild cached .npy files.")
     args = parser.parse_args()
@@ -216,11 +212,9 @@ def main() -> None:
     manifests_dir = resolve_path(cfg["paths"]["manifests_dir"], root)
 
     split_specs = [
-        ("splits_figshare_patient.csv", [0, 1, 2, 3, 4]),
-        ("splits_figshare_patient_demo.csv", [0]),
-        ("splits_figshare_imagelevel.csv", [0, 1, 2, 3, 4]),
-        ("splits_figshare_imagelevel_demo.csv", [0]),
         ("splits_kaggle_grouped.csv", [0]),
+        ("splits_kaggle_unique_clean.csv", [0]),
+        ("splits_kaggle_grouped_clean.csv", [0]),
         ("splits_kaggle_imagelevel.csv", [0]),
         ("splits_kaggle_official.csv", [0]),
     ]

@@ -1,91 +1,21 @@
 {
-  "splits_figshare_patient.csv::fold_0": {
-    "mean": 0.21788554810519634,
-    "std": 0.22712343050344297,
-    "split_file": "splits_figshare_patient.csv",
+  "splits_kaggle_unique_clean.csv::fold_0": {
+    "mean": 0.17460820839341828,
+    "std": 0.18711984149136462,
+    "split_file": "splits_kaggle_unique_clean.csv",
     "fold": 0,
     "computed_on": "train_only"
   },
-  "splits_figshare_patient.csv::fold_1": {
-    "mean": 0.21807275332301768,
-    "std": 0.22812200206550018,
-    "split_file": "splits_figshare_patient.csv",
-    "fold": 1,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient.csv::fold_2": {
-    "mean": 0.220234679626103,
-    "std": 0.22949969840112563,
-    "split_file": "splits_figshare_patient.csv",
-    "fold": 2,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient.csv::fold_3": {
-    "mean": 0.2195630329941717,
-    "std": 0.22840521412033382,
-    "split_file": "splits_figshare_patient.csv",
-    "fold": 3,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient.csv::fold_4": {
-    "mean": 0.22103839580121348,
-    "std": 0.2280885270543894,
-    "split_file": "splits_figshare_patient.csv",
-    "fold": 4,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient_demo.csv::fold_0": {
-    "mean": 0.21931332416258725,
-    "std": 0.2284652004433649,
-    "split_file": "splits_figshare_patient_demo.csv",
-    "fold": 0,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_imagelevel.csv::fold_0": {
-    "mean": 0.2197244068392411,
-    "std": 0.22846153625619858,
-    "split_file": "splits_figshare_imagelevel.csv",
-    "fold": 0,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_imagelevel.csv::fold_1": {
-    "mean": 0.22010378937210218,
-    "std": 0.2282471417633666,
-    "split_file": "splits_figshare_imagelevel.csv",
-    "fold": 1,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_imagelevel.csv::fold_2": {
-    "mean": 0.21969455465856125,
-    "std": 0.22833819496875926,
-    "split_file": "splits_figshare_imagelevel.csv",
-    "fold": 2,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_imagelevel.csv::fold_3": {
-    "mean": 0.21844285275606948,
-    "std": 0.22784584291053975,
-    "split_file": "splits_figshare_imagelevel.csv",
-    "fold": 3,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_imagelevel.csv::fold_4": {
-    "mean": 0.21883064684661577,
-    "std": 0.22836618744107468,
-    "split_file": "splits_figshare_imagelevel.csv",
-    "fold": 4,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_imagelevel_demo.csv::fold_0": {
-    "mean": 0.21913829628343987,
-    "std": 0.2285349379331537,
-    "split_file": "splits_figshare_imagelevel_demo.csv",
+  "splits_kaggle_grouped_clean.csv::fold_0": {
+    "mean": 0.18799581057921655,
+    "std": 0.20126600617503287,
+    "split_file": "splits_kaggle_grouped_clean.csv",
     "fold": 0,
     "computed_on": "train_only"
   },
   "splits_kaggle_grouped.csv::fold_0": {
-    "mean": 0.18590779633197405,
-    "std": 0.19975001500472253,
+    "mean": 0.1876065163089041,
+    "std": 0.2000796486297283,
     "split_file": "splits_kaggle_grouped.csv",
     "fold": 0,
     "computed_on": "train_only"
@@ -98,51 +28,9 @@
     "computed_on": "train_only"
   },
   "splits_kaggle_official.csv::fold_0": {
-    "mean": 0.18353075939478375,
-    "std": 0.1971868138633293,
+    "mean": 0.18515872973010267,
+    "std": 0.19863973252639167,
     "split_file": "splits_kaggle_official.csv",
-    "fold": 0,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient_reviewed.csv::fold_0": {
-    "mean": 0.21965710858051804,
-    "std": 0.2284481483228772,
-    "split_file": "splits_figshare_patient_reviewed.csv",
-    "fold": 0,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient_reviewed.csv::fold_1": {
-    "mean": 0.2191961340132296,
-    "std": 0.2285285413332684,
-    "split_file": "splits_figshare_patient_reviewed.csv",
-    "fold": 1,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient_reviewed.csv::fold_2": {
-    "mean": 0.21881845430833577,
-    "std": 0.22887444058151654,
-    "split_file": "splits_figshare_patient_reviewed.csv",
-    "fold": 2,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient_reviewed.csv::fold_3": {
-    "mean": 0.2203109978262096,
-    "std": 0.22848488602590597,
-    "split_file": "splits_figshare_patient_reviewed.csv",
-    "fold": 3,
-    "computed_on": "train_only"
-  },
-  "splits_figshare_patient_reviewed.csv::fold_4": {
-    "mean": 0.218813152540589,
-    "std": 0.22691829993293966,
-    "split_file": "splits_figshare_patient_reviewed.csv",
-    "fold": 4,
-    "computed_on": "train_only"
-  },
-  "splits_kaggle_linked.csv::fold_0": {
-    "mean": 0.18769584128464165,
-    "std": 0.2011943983681559,
-    "split_file": "splits_kaggle_linked.csv",
     "fold": 0,
     "computed_on": "train_only"
   }

@@ -1,0 +1,66 @@
+{
+  "cnn": {
+    "n": 408,
+    "correct": 357,
+    "accuracy": 0.875,
+    "f1": 0.8729303033571644,
+    "shown": 368,
+    "shown_correct": 333
+  },
+  "convnextv2_tiny": {
+    "n": 408,
+    "correct": 394,
+    "accuracy": 0.9656862745098039,
+    "f1": 0.9660961008224846,
+    "shown": 363,
+    "shown_correct": 360
+  },
+  "dinov3_convnext_tiny": {
+    "n": 408,
+    "correct": 398,
+    "accuracy": 0.9754901960784313,
+    "f1": 0.973326371730627,
+    "shown": 369,
+    "shown_correct": 367
+  },
+  "ensemble": {
+    "n": 408,
+    "correct": 398,
+    "accuracy": 0.9754901960784313,
+    "f1": 0.9748058440595713,
+    "shown": 373,
+    "shown_correct": 371
+  },
+  "medvit_v2": {
+    "n": 408,
+    "correct": 391,
+    "accuracy": 0.9583333333333334,
+    "f1": 0.9537918529075526,
+    "shown": 360,
+    "shown_correct": 351
+  },
+  "mobilenetv2": {
+    "n": 408,
+    "correct": 398,
+    "accuracy": 0.9754901960784313,
+    "f1": 0.9757105213626953,
+    "shown": 376,
+    "shown_correct": 371
+  },
+  "mobilenetv4_conv_medium": {
+    "n": 408,
+    "correct": 391,
+    "accuracy": 0.9583333333333334,
+    "f1": 0.9560501643330818,
+    "shown": 367,
+    "shown_correct": 364
+  },
+  "resnet18": {
+    "n": 408,
+    "correct": 396,
+    "accuracy": 0.9705882352941176,
+    "f1": 0.9710155583354498,
+    "shown": 377,
+    "shown_correct": 372
+  }
+}

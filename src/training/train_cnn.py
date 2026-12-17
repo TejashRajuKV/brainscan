@@ -1,11 +1,9 @@
-"""YAML-driven classifier training and held-out evaluation."""
+"""YAML-driven Custom CNN training & single-pass test evaluation (Experiments E02 & E05)."""
 
 from __future__ import annotations
 
 import argparse
-import platform
 from pathlib import Path
-from time import perf_counter
 from typing import Any, cast
 
 import numpy as np
@@ -24,14 +22,11 @@ from sklearn.metrics import (
 from torch.utils.data import DataLoader
 
 from src.data.dataset import BrainMRIDataset
-from src.data.kaggle_linked import NAME as LINKED_SPLIT, validate_linked_split
 from src.data.preprocessing import build_transforms, get_or_compute_norm_stats
-from src.models.classifiers import build_classifier, transfer_head
 from src.models.cnn import benchmark_latency_ms, build_custom_cnn, count_parameters
-from src.training.checkpoint import capture_random_state, restore_random_state, save_checkpoint
 from src.training.seed import set_seed
 from src.utils.config import get_env_metadata, get_project_root, load_config, resolve_path
-from src.utils.io import ensure_dir, sha256_file, write_json
+from src.utils.io import ensure_dir, write_json
 
 
 def compute_ece(probs: np.ndarray, labels: np.ndarray, bins: int = 15) -> float:
@@ -125,27 +120,20 @@ def run_epoch(
     device: torch.device,
     optimizer: torch.optim.Optimizer | None = None,
     scaler: torch.cuda.amp.GradScaler | None = None,
-    frozen_head: nn.Module | None = None,
 ) -> tuple[float, float, np.ndarray, np.ndarray, list[str]]:
     """Run one training or evaluation epoch with raw logits and optional CUDA AMP."""
     is_train = optimizer is not None
     model.train(is_train)
-    if is_train and frozen_head is not None:
-        model.eval()
-        frozen_head.train()
 
-    losses: list[torch.Tensor] = []
-    batch_sizes: list[int] = []
+    total_loss = 0.0
     all_y: list[int] = []
-    all_probs: list[torch.Tensor] = []
+    all_probs: list[np.ndarray] = []
     all_ids: list[str] = []
 
     use_cuda_amp = device.type == "cuda" and scaler is not None and scaler.is_enabled()
-    metric_device = "cpu" if device.type == "privateuseone" else device
 
     with torch.set_grad_enabled(is_train):
         for x, y, img_ids in loader:
-            all_y.extend(y.tolist())
             x = x.to(device)
             y = y.to(device)
             with torch.autocast(device_type="cuda", enabled=use_cuda_amp):
@@ -162,23 +150,21 @@ def run_epoch(
                     loss.backward()
                     optimizer.step()
 
-            # DirectML shares system memory and benefits from draining each batch.
-            all_probs.append(F.softmax(logits.detach().float(), dim=1).to(metric_device))
-            losses.append(loss.detach().to(metric_device))
-            batch_sizes.append(len(y))
-            all_ids.extend(img_ids)
+            probs = F.softmax(logits.detach().float(), dim=1).cpu().numpy()
+            total_loss += float(loss.item()) * len(y)
+            all_y.extend(y.detach().cpu().tolist())
+            all_probs.append(probs)
+            all_ids.extend(list(img_ids))
 
     y_arr = np.asarray(all_y, dtype=np.int64)
-    prob_arr = torch.cat(all_probs).cpu().numpy()
-    loss_values = torch.stack(losses).cpu().tolist()
-    total_loss = sum(float(value) * size for value, size in zip(loss_values, batch_sizes))
+    prob_arr = np.vstack(all_probs)
     macro_f1 = float(f1_score(y_arr, prob_arr.argmax(axis=1), average="macro", zero_division=cast(Any, 0)))
     return total_loss / len(y_arr), macro_f1, y_arr, prob_arr, all_ids
 
 
 def _derive_split_tag(split_file: str | Path) -> str:
     stem = Path(split_file).stem
-    for prefix in ("splits_figshare_", "splits_kaggle_", "splits_"):
+    for prefix in ("splits_kaggle_", "splits_"):
         if stem.startswith(prefix):
             return stem[len(prefix) :]
     return stem
@@ -211,8 +197,6 @@ def run_overfit_check(
         fold=fold,
         dataset_filter=dataset_name,
         cache_dir=cfg["paths"]["cache_224"],
-        image_size=int(cfg["preprocessing"]["image_size"]),
-        percentile=float(cfg["preprocessing"]["figshare_percentile"]),
         transform=det_tf,
         max_samples=n_samples,
         subset_seed=seed,
@@ -253,18 +237,16 @@ def run_overfit_check(
 
 def train_and_evaluate(
     config_path: str | Path = "configs/cnn.yaml",
-    dataset_name: str = "figshare",
-    split_file: str | Path = "data/manifests/splits_figshare_patient_demo.csv",
+    dataset_name: str = "kaggle",
+    split_file: str | Path = "data/manifests/splits_kaggle_grouped_clean.csv",
     fold: int = 0,
     seed: int = 42,
     max_epochs_override: int | None = None,
     out_dir: str | Path = "results",
     checkpoint_dir: str | Path = "checkpoints",
     device_arg: str = "auto",
-    resume_training: bool = False,
 ) -> dict[str, Any]:
-    """Select by validation macro-F1, then evaluate the chosen checkpoint once."""
-    fold, seed = int(fold), int(seed)
+    """Train CustomCNN using val macro-F1 early stopping; evaluate test split once."""
     set_seed(seed)
     cfg = load_config(config_path)
     root = get_project_root()
@@ -273,10 +255,6 @@ def train_and_evaluate(
     manifests_dir = resolve_path(cfg["paths"]["manifests_dir"], root)
     manifest_path = manifests_dir / "dataset_manifest.csv"
     split_path = resolve_path(split_file, root)
-    if split_path.name == LINKED_SPLIT:
-        if dataset_name != "kaggle" or fold != 0:
-            raise ValueError("Linked split requires Kaggle fold 0")
-        validate_linked_split(manifests_dir, split_path)
     out_root = ensure_dir(resolve_path(out_dir, root))
     ckpt_root = ensure_dir(resolve_path(checkpoint_dir, root))
 
@@ -286,11 +264,8 @@ def train_and_evaluate(
     tcfg = cfg["training"]
     in_channels = int(mcfg["in_channels"])
 
-    # Three-channel pretrained models use fixed ImageNet statistics.
-    mean, std = (
-        get_or_compute_norm_stats(split_path, fold=fold, config_path=config_path)
-        if in_channels == 1 else (None, None)
-    )
+    # Training-only normalization statistics
+    mean, std = get_or_compute_norm_stats(split_path, fold=fold, config_path=config_path)
     train_tf = build_transforms("train", in_channels=in_channels, mean=mean, std=std)
     val_tf = build_transforms("val", in_channels=in_channels, mean=mean, std=std)
 
@@ -301,8 +276,6 @@ def train_and_evaluate(
         fold=fold,
         dataset_filter=dataset_name,
         cache_dir=cfg["paths"]["cache_224"],
-        image_size=int(cfg["preprocessing"]["image_size"]),
-        percentile=float(cfg["preprocessing"]["figshare_percentile"]),
         transform=train_tf,
     )
     val_ds = BrainMRIDataset(
@@ -312,8 +285,6 @@ def train_and_evaluate(
         fold=fold,
         dataset_filter=dataset_name,
         cache_dir=cfg["paths"]["cache_224"],
-        image_size=int(cfg["preprocessing"]["image_size"]),
-        percentile=float(cfg["preprocessing"]["figshare_percentile"]),
         transform=val_tf,
     )
 
@@ -322,105 +293,46 @@ def train_and_evaluate(
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers)
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers)
 
-    # Class weights computed strictly from training split labels only
+    # Training-only statistics metadata (no class weighting needed on balanced Kaggle)
     class_weights_list: list[float] | None = None
-    weight_tensor: torch.Tensor | None = None
-    if dataset_name == "figshare" and bool(tcfg.get("use_class_weights_figshare", True)):
-        counts = np.bincount(np.asarray(train_ds.label_ids), minlength=num_classes).astype(np.float64)
-        weights = counts.sum() / (num_classes * np.maximum(counts, 1.0))
-        class_weights_list = [float(w) for w in weights]
-        weight_tensor = torch.tensor(weights, dtype=torch.float32, device=device)
 
-    loss_fn = nn.CrossEntropyLoss(weight=weight_tensor)
-    max_epochs = int(max_epochs_override if max_epochs_override is not None else tcfg["max_epochs"])
-    head_epochs = int(tcfg.get("head_epochs", 0))
-    if not 0 <= head_epochs < max_epochs:
-        raise ValueError("Expected 0 <= head_epochs < max_epochs")
+    model = build_custom_cnn(
+        num_classes=num_classes,
+        in_channels=in_channels,
+        channels=mcfg["channels"],
+        double_conv=bool(mcfg["double_conv"]),
+        dropout=float(mcfg["dropout"]),
+    ).to(device)
 
-    patience = int(tcfg["patience"])
-    split_sha256 = sha256_file(split_path)
-    split_tag = _derive_split_tag(split_path)
-    run_id = f"{dataset_name}_{mcfg['name']}_{split_tag}_s{seed}_f{fold}"
-    ckpt_path = ckpt_root / f"{run_id}_best.pt"
-    latest_path = ckpt_root / f"{run_id}_latest.pt"
-    identity = {
-        "config": cfg, "dataset": dataset_name, "split_file": split_path.name,
-        "split_sha256": split_sha256, "fold": fold, "seed": seed,
-        "max_epochs": max_epochs, "device": str(device), "manifest_sha256": sha256_file(manifest_path),
-    }
-    recovered = None
-    if resume_training and latest_path.is_file():
-        recovered = torch.load(latest_path, map_location="cpu", weights_only=True)
-        if recovered["identity"] != identity:
-            raise ValueError(f"Saved training settings differ from this run: {latest_path}")
-
-    model = build_classifier(mcfg, num_classes, pretrained=recovered is None and tcfg.get("pretrained", True)).to(device)
-    head = transfer_head(model) if head_epochs else None
-
-    def configure_optimizer(train_head: bool):
-        model.requires_grad_(not train_head)
-        if train_head:
-            head.requires_grad_(True)
-        optimizer = torch.optim.AdamW(
-            head.parameters() if train_head else model.parameters(),
-            lr=float(tcfg["head_lr"] if train_head else tcfg["lr"]),
-            weight_decay=float(tcfg["weight_decay"]),
-        )
-        scheduler = None
-        if head is not None and not train_head:
-            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_epochs - head_epochs)
-        return optimizer, scheduler
-
+    loss_fn = nn.CrossEntropyLoss()
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=float(tcfg["lr"]),
+        weight_decay=float(tcfg["weight_decay"]),
+    )
     scaler = torch.cuda.amp.GradScaler(enabled=(device.type == "cuda" and bool(tcfg.get("amp", True))))
+
+    max_epochs = int(max_epochs_override) if max_epochs_override is not None else int(tcfg["max_epochs"])
+    patience = int(tcfg["patience"])
+    split_tag = _derive_split_tag(split_path)
+    run_id = f"{dataset_name}_cnn_{split_tag}_s{seed}_f{fold}"
+    ckpt_path = ckpt_root / f"{run_id}_best.pt"
+
     best_val_f1 = -1.0
     best_epoch = 0
-    best_checkpoint = None
     no_improve = 0
-    history: list[dict[str, Any]] = []
-    first_epoch = 1
-    train_head = head is not None and (recovered is None or recovered["epoch"] <= head_epochs)
-    optimizer, scheduler = configure_optimizer(train_head)
-    if recovered is not None:
-        model.load_state_dict(recovered["model"])
-        optimizer.load_state_dict(recovered["optimizer"])
-        if scheduler is not None:
-            scheduler.load_state_dict(recovered["scheduler"])
-        scaler.load_state_dict(recovered["scaler"])
-        best_checkpoint = recovered["best"]
-        best_val_f1 = best_checkpoint["best_val_macro_f1"]
-        best_epoch = best_checkpoint["best_epoch"]
-        no_improve = recovered["no_improve"]
-        history = recovered["history"]
-        first_epoch = recovered["epoch"] + 1
-        if recovered["finished_training"]:
-            first_epoch = max_epochs + 1
-        restore_random_state(recovered["random_state"], device)
-        print(f"[{run_id}] Restored completed epoch {recovered['epoch']} from {latest_path}", flush=True)
-        del recovered
+    history: list[dict[str, float]] = []
 
-    for epoch in range(first_epoch, max_epochs + 1):
-        if head is not None and epoch == head_epochs + 1:
-            model.load_state_dict(best_checkpoint["state_dict"])
-            optimizer, scheduler = configure_optimizer(False)
-            no_improve = 0
-
-        frozen_head = head if epoch <= head_epochs else None
-        epoch_start = perf_counter()
-        tr_loss, tr_f1, _, _, _ = run_epoch(
-            model, train_loader, loss_fn, device, optimizer=optimizer, scaler=scaler, frozen_head=frozen_head,
-        )
+    for epoch in range(1, max_epochs + 1):
+        tr_loss, tr_f1, _, _, _ = run_epoch(model, train_loader, loss_fn, device, optimizer=optimizer, scaler=scaler)
         val_loss, val_f1, _, _, _ = run_epoch(model, val_loader, loss_fn, device, optimizer=None)
-        stage = "head" if frozen_head is not None else "finetune" if head is not None else "train"
         history.append(
             {
                 "epoch": epoch,
-                "stage": stage,
-                "learning_rate": optimizer.param_groups[0]["lr"],
                 "train_loss": tr_loss,
                 "train_macro_f1": tr_f1,
                 "val_loss": val_loss,
                 "val_macro_f1": val_f1,
-                "train_validation_seconds": perf_counter() - epoch_start,
             }
         )
         print(
@@ -432,52 +344,27 @@ def train_and_evaluate(
             best_val_f1 = val_f1
             best_epoch = epoch
             no_improve = 0
-            best_checkpoint = {
-                "state_dict": {
-                    name: tensor.detach().to("cpu", copy=True) for name, tensor in model.state_dict().items()
+            torch.save(
+                {
+                    "state_dict": model.state_dict(),
+                    "best_epoch": best_epoch,
+                    "best_val_macro_f1": best_val_f1,
+                    "class_names": class_names,
+                    "norm_mean": mean,
+                    "norm_std": std,
+                    "config": cfg,
                 },
-                "best_epoch": best_epoch,
-                "best_val_macro_f1": best_val_f1,
-                "class_names": class_names,
-                "norm_mean": mean,
-                "norm_std": std,
-                "config": cfg,
-                "dataset": dataset_name,
-                "split_file": split_path.name,
-                "split_sha256": split_sha256,
-                "fold": fold,
-                "seed": seed,
-            }
-            save_checkpoint(ckpt_path, best_checkpoint)
+                ckpt_path,
+            )
         else:
             no_improve += 1
+            if no_improve >= patience:
+                print(f"[{run_id}] Early stopping at epoch {epoch} (best epoch {best_epoch}, val_f1={best_val_f1:.4f})")
+                break
 
-        early_stop = epoch > head_epochs and no_improve >= patience
-        if scheduler is not None and not early_stop:
-            scheduler.step()
-        if resume_training:
-            save_checkpoint(latest_path, {
-                "identity": identity,
-                "epoch": epoch,
-                "model": model.state_dict(),
-                "optimizer": optimizer.state_dict(),
-                "scheduler": scheduler.state_dict() if scheduler is not None else None,
-                "scaler": scaler.state_dict(),
-                "best": best_checkpoint,
-                "no_improve": no_improve,
-                "history": history,
-                "finished_training": early_stop or epoch == max_epochs,
-                "random_state": capture_random_state(device),
-            })
-        if early_stop:
-            print(f"[{run_id}] Early stopping at epoch {epoch} (best epoch {best_epoch}, val_f1={best_val_f1:.4f})")
-            break
-
-    # Publish the restored best model and evaluate it on the frozen test split.
-    if best_checkpoint is None:
-        raise RuntimeError(f"No finite validation result was produced for {run_id}")
-    save_checkpoint(ckpt_path, best_checkpoint)
-    model.load_state_dict(best_checkpoint["state_dict"])
+    # Load best checkpoint before touching test split ONCE
+    ckpt = torch.load(ckpt_path, map_location=device)
+    model.load_state_dict(ckpt["state_dict"])
     model.eval()
 
     test_tf = build_transforms("test", in_channels=in_channels, mean=mean, std=std)
@@ -488,8 +375,6 @@ def train_and_evaluate(
         fold=fold,
         dataset_filter=dataset_name,
         cache_dir=cfg["paths"]["cache_224"],
-        image_size=int(cfg["preprocessing"]["image_size"]),
-        percentile=float(cfg["preprocessing"]["figshare_percentile"]),
         transform=test_tf,
     )
     test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers)
@@ -515,9 +400,7 @@ def train_and_evaluate(
     )
     for idx, cname in enumerate(class_names):
         pred_df[f"prob_{cname}"] = test_probs[:, idx]
-    pending_predictions = pred_path.with_suffix(".csv.tmp")
-    pred_df.to_csv(pending_predictions, index=False)
-    pending_predictions.replace(pred_path)
+    pred_df.to_csv(pred_path, index=False)
 
     # Save full run metrics JSON
     metrics_dir = ensure_dir(out_root / "metrics")
@@ -525,24 +408,13 @@ def train_and_evaluate(
     payload = {
         "run_id": run_id,
         "dataset": dataset_name,
-        "model": "custom_cnn" if mcfg["name"] == "cnn" else mcfg["name"],
-        "max_epochs": max_epochs,
-        "checkpoint_sha256": sha256_file(ckpt_path),
+        "model": "custom_cnn",
         "split_file": str(split_path.name),
-        "split_sha256": split_sha256,
         "split_tag": split_tag,
         "fold": int(fold),
         "seed": int(seed),
         "device": str(device),
         "environment": get_env_metadata(),
-        "training_compute": {
-            "hardware": torch.cuda.get_device_name(device) if device.type == "cuda" else platform.processor(),
-            "epochs_completed": len(history),
-            "elapsed_train_validation_seconds": (
-                sum(item["train_validation_seconds"] for item in history)
-                if all("train_validation_seconds" in item for item in history) else None
-            ),
-        },
         "config": cfg,
         "norm_stats_train_only": {"mean": mean, "std": std},
         "class_names": class_names,
@@ -558,11 +430,8 @@ def train_and_evaluate(
         "history": history,
         "test_metrics": test_metrics,
         "predictions_csv": str(pred_path),
-        "predictions_sha256": sha256_file(pred_path),
     }
-    pending_metrics = metrics_path.with_suffix(".json.tmp")
-    write_json(payload, pending_metrics)
-    pending_metrics.replace(metrics_path)
+    write_json(payload, metrics_path)
     print(
         f"[{run_id}] Test acc={test_metrics['accuracy']:.4f} "
         f"macro_f1={test_metrics['macro_f1']:.4f} bal_acc={test_metrics['balanced_accuracy']:.4f} "
@@ -572,24 +441,21 @@ def train_and_evaluate(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train and evaluate a BrainScan AI classifier.")
+    parser = argparse.ArgumentParser(description="Train and evaluate Custom CNN on BrainScan AI.")
     parser.add_argument("--config", default="configs/cnn.yaml")
-    parser.add_argument("--dataset", choices=["figshare", "kaggle"], required=True)
-    parser.add_argument("--split-file", required=True)
+    parser.add_argument("--dataset", choices=["kaggle"], default="kaggle")
+    parser.add_argument("--split-file", default="data/manifests/splits_kaggle_unique_clean.csv")
     parser.add_argument("--fold", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--epochs", type=int, default=None, help="Optional max_epochs override.")
     parser.add_argument("--out-dir", default="results")
     parser.add_argument("--checkpoint-dir", default="checkpoints")
     parser.add_argument("--device", default="auto")
-    parser.add_argument("--resume-training", action="store_true", help="Save and restore training at epoch boundaries.")
     parser.add_argument("--overfit-test", type=int, default=0, help="If >0, run N-image overfit sanity check.")
     args = parser.parse_args()
 
     if args.overfit_test > 0:
         cfg = load_config(args.config)
-        if cfg["model"]["name"] != "cnn":
-            parser.error("--overfit-test is available for the custom CNN only")
         res = run_overfit_check(
             cfg=cfg,
             dataset_name=args.dataset,
@@ -611,7 +477,6 @@ def main() -> None:
             out_dir=args.out_dir,
             checkpoint_dir=args.checkpoint_dir,
             device_arg=args.device,
-            resume_training=args.resume_training,
         )
 
 

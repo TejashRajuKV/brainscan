@@ -7,5 +7,5 @@ venvPath = "."
 venv = ".venv"
 pythonVersion = "3.11"
 include = ["src", "tests", "experiments"]
-exclude = [".venv", "data", "checkpoints", "FigShare_Dataset", "Kaggle_Dataset"]
+exclude = [".venv", "data", "checkpoints", "Kaggle_Dataset"]
 extraPaths = ["."]

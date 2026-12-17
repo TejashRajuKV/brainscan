@@ -4,30 +4,13 @@ project:
   disclaimer: "Research prototype - not for clinical use."
 
 paths:
-  raw_figshare_zips: "FigShare_Dataset"
-  raw_figshare_mat: "data/raw/figshare/mat"
   raw_kaggle: "Kaggle_Dataset"
-  processed_figshare_images: "data/processed/figshare/images"
-  processed_figshare_masks: "data/processed/figshare/masks"
   cache_224: "data/processed/cache_224"
   manifests_dir: "data/manifests"
   results_dir: "results"
   checkpoints_dir: "checkpoints"
 
 datasets:
-  figshare:
-    classes: ["glioma", "meningioma", "pituitary"]
-    raw_label_map:
-      1: "meningioma"
-      2: "glioma"
-      3: "pituitary"
-    expected_total: 3064
-    expected_patients: 233
-    expected_counts:
-      meningioma: 708
-      glioma: 1426
-      pituitary: 930
-    licence: "CC BY 4.0"
   kaggle:
     classes: ["glioma", "meningioma", "notumor", "pituitary"]
     expected_total: 7200
@@ -37,7 +20,6 @@ datasets:
 
 preprocessing:
   image_size: 224
-  figshare_percentile: 99.5
 
 seeds: [42, 123, 2026]
 seed: 42

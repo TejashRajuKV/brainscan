@@ -1,4 +1,4 @@
-"""Unit tests for preprocessing, transforms, and training-only normalization."""
+"""Unit tests for Kaggle preprocessing, transforms, and training-only normalization."""
 
 from __future__ import annotations
 
@@ -10,20 +10,18 @@ from PIL import Image
 from src.data.preprocessing import build_transforms, compute_train_mean_std, load_grayscale_01, resize_224
 
 
-def test_figshare_uint16_percentile_scaling(tmp_path) -> None:
-    arr = np.zeros((32, 32), dtype=np.uint16)
-    arr[:16, :] = 1000
-    arr[0, 0] = 60000  # extreme hot pixel outlier
-    p = tmp_path / "fig.png"
+def test_kaggle_rgb_and_grayscale_loading_01(tmp_path) -> None:
+    arr = np.full((64, 64, 3), 128, dtype=np.uint8)
+    arr[0, 0] = [255, 255, 255]
+    p = tmp_path / "kag_rgb.png"
     Image.fromarray(arr).save(p)
 
-    out = load_grayscale_01(p, dataset="figshare", percentile=99.5)
+    out = load_grayscale_01(p, dataset="kaggle")
     assert out.dtype == np.float32
+    assert out.shape == (64, 64)
     assert out.min() >= 0.0
     assert out.max() <= 1.0
     assert np.isclose(out[0, 0], 1.0)
-    # Bulk signal should not be crushed by the single hot pixel
-    assert out[1, 1] > 0.5
 
 
 def test_val_and_test_transforms_are_deterministic_and_unaugmented() -> None:

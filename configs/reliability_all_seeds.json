@@ -1,0 +1,66 @@
+{
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "checkpoints": {
+    "kaggle_cnn_unique_clean_s42_f0_best.pt": "3629b16d2b7359e938a4f864356f4b8904e0e79479ac1aa580b74011a338839d",
+    "kaggle_cnn_unique_clean_s123_f0_best.pt": "12c467cc4edbb6bb61ce1f232e095fc4002f9dd144f0e2e39cbbf90b2a72f8da",
+    "kaggle_cnn_unique_clean_s2026_f0_best.pt": "0724f344b1cf5d51e39b3ac48d35aa49d4635f4f71e00d29cda51dbdb38202fb",
+    "kaggle_resnet18_unique_clean_s42_f0_best.pt": "08c178a952d0d4d269604f071b5d5dc7f348ca93e8ee38f5268abc749efa6143",
+    "kaggle_resnet18_unique_clean_s123_f0_best.pt": "850b8c14cf99fd83d769661bc181c501d276423fb367b436b27ef035870fa685",
+    "kaggle_resnet18_unique_clean_s2026_f0_best.pt": "506d81f39d862cb7aa908c7c92187c43ec4d9e3d787e6d6ff7c607804ac9214a",
+    "kaggle_mobilenetv2_unique_clean_s42_f0_best.pt": "d3d2811a70bcacd375dba1207eb9de5cc26efec75209dcc5757fe372e8475565",
+    "kaggle_mobilenetv2_unique_clean_s123_f0_best.pt": "3d3faa95047d7626df9028483b1642c116f5750d1435250a3bd3dced06302ddb",
+    "kaggle_mobilenetv2_unique_clean_s2026_f0_best.pt": "65fa36d31577b2bedfa2b800697cd0ba7372251fe9d927d8b7623cde761e3fba",
+    "kaggle_convnextv2_tiny_unique_clean_s42_f0_best.pt": "33da4ab1c855c5f547802693fd1750e9c12c9826f10b9bd8bad956f0af623c4e",
+    "kaggle_convnextv2_tiny_unique_clean_s123_f0_best.pt": "30c6bb8bd9aa19d1abe676607d4796f282a6d8a0eea951165f6a6f82758e91be",
+    "kaggle_convnextv2_tiny_unique_clean_s2026_f0_best.pt": "ea308312e96742a0e2366c5d79ef7469256f2c1f7d64dcd0e2e3ed4c28445555",
+    "kaggle_medvit_v2_unique_clean_s42_f0_best.pt": "ec199d3e673da1ebabb9b7bf597ebd6d313e3cc5765e46238eb00620bcf40841",
+    "kaggle_medvit_v2_unique_clean_s123_f0_best.pt": "ae75c4443ef69dfeb12a4c8fcadde90d747229b0ffa79630fab91d4a28eefaed",
+    "kaggle_medvit_v2_unique_clean_s2026_f0_best.pt": "9cb15157e3a50b32ccc662668a9b4e4d66ba255dab65f0b76551481cd9e81d1f",
+    "kaggle_mobilenetv4_conv_medium_unique_clean_s42_f0_best.pt": "464f1d5939d49d160fb7c87ef0945de83afe1e443df9dfa74ba17248dfe18fb5",
+    "kaggle_mobilenetv4_conv_medium_unique_clean_s123_f0_best.pt": "1b9794ef907704b27f883fb34a6d015e8f09c2a248f2ee5d7d352cbfb7f68ab0",
+    "kaggle_mobilenetv4_conv_medium_unique_clean_s2026_f0_best.pt": "584495b928c60c0680ea8a6556651cef5901215e033272c3283169dd529849b8",
+    "kaggle_dinov3_convnext_tiny_unique_clean_s42_f0_best.pt": "508955b68a685e47fc9332420a070715c68e3d64ae5c0264f40f00d0218716bc",
+    "kaggle_dinov3_convnext_tiny_unique_clean_s123_f0_best.pt": "890bac918e37e620ab4f1d869c349ec582e6db757629844f8ec3274f30f345e9",
+    "kaggle_dinov3_convnext_tiny_unique_clean_s2026_f0_best.pt": "1e6f7b541d1a8d98fdd5667c17fe1abb73c8f9b5aa5d3b9333bc62c8f2cc2e77"
+  },
+  "split_sha256": "b3d8c6396c0c855067e595bd5468b1c6f907ef1bb3ed14e974e1c5612c0f4ad8",
+  "val_screen_pass": 396,
+  "version": 1,
+  "cnn": {
+    "temperature": 0.8503764391997051,
+    "threshold": 0.6
+  },
+  "resnet18": {
+    "temperature": 1.2898578767160587,
+    "threshold": 0.8238705289281256
+  },
+  "mobilenetv2": {
+    "temperature": 1.5164012065141208,
+    "threshold": 0.7839305536811229
+  },
+  "convnextv2_tiny": {
+    "temperature": 1.3076732097757533,
+    "threshold": 0.8924221857113828
+  },
+  "medvit_v2": {
+    "temperature": 0.8690684254398959,
+    "threshold": 0.8076305181135729
+  },
+  "mobilenetv4_conv_medium": {
+    "temperature": 1.3548313974191661,
+    "threshold": 0.703344740440982
+  },
+  "dinov3_convnext_tiny": {
+    "temperature": 1.0347049892582387,
+    "threshold": 0.8660691648508554
+  },
+  "ensemble": {
+    "temperature": 0.6091660785416219,
+    "threshold": 0.8882908195311878,
+    "min_agreement": 5
+  }
+}
