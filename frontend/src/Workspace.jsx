@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ImageUp, Layers, ScanLine, X } from 'lucide-react';
 import ScanResults from './ScanResults.jsx';
 import EvaluationLab from './EvaluationLab.jsx';
+import MultiDatasetTrainer from './MultiDatasetTrainer.jsx';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const tabs = [
@@ -10,7 +11,7 @@ const tabs = [
 ];
 
 const models = [
-  { id: 'cnn', name: 'Custom CNN', role: 'Baseline', description: '4-stage single-channel convolutional network trained from scratch on Kaggle MRI slices.' },
+  { id: 'cnn', name: 'Custom CNN', role: 'Residual multi-scale CNN', description: '56×56 Z-score residual CNN with scalp erosion, DoG & bilateral residual convolutions, Sobel/Laplacian boundary filters, and H-flip TTA.' },
   { id: 'resnet18', name: 'ResNet18', role: 'Transfer learning', description: 'ImageNet-pretrained residual network fine-tuned for 4-class Kaggle MRI classification.' },
   { id: 'mobilenetv2', name: 'MobileNetV2', role: 'Lightweight transfer learning', description: 'Compact pretrained convolutional network for accuracy and latency comparisons.' },
   { id: 'convnextv2_tiny', name: 'ConvNeXt V2-Tiny', role: 'Modern ConvNet', description: 'Global Response Normalization (GRN) convolutional architecture suited for MedCAM explainability.' },
@@ -20,7 +21,7 @@ const models = [
 ];
 
 const names = Object.fromEntries(models.map(({ id, name }) => [id, name]));
-function Analysis({ sample, setSample, available }) {
+function Analysis({ sample, setSample, available, trainedModel }) {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
@@ -83,6 +84,25 @@ function Analysis({ sample, setSample, available }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  async function normalizeUploadFile(nextFile, bitmap) {
+    const isDirectSupported =
+      ['image/png', 'image/jpeg'].includes(nextFile.type) && nextFile.size <= 9 * 1024 * 1024;
+    if (isDirectSupported) return nextFile;
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob) return nextFile;
+    const baseName = nextFile.name.replace(/\.[^.]+$/, '') || 'mri-scan';
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  }
+
   async function selectFile(nextFile) {
     if (!nextFile) return;
     const request = ++uploadRequest.current;
@@ -90,20 +110,25 @@ function Analysis({ sample, setSample, available }) {
     setFile(null);
     setSample(false);
 
-    if (!['image/png', 'image/jpeg'].includes(nextFile.type)) {
-      setError('Choose a PNG or JPEG image.');
+    if (nextFile.type && !nextFile.type.startsWith('image/')) {
+      setError('Choose a PNG, JPEG, WebP, or other standard image file.');
       return;
     }
-    if (nextFile.size > 10 * 1024 * 1024) {
-      setError('Choose an image under 10 MB.');
+    if (nextFile.size > 25 * 1024 * 1024) {
+      setError('Choose an image under 25 MB.');
       return;
     }
 
     try {
       const bitmap = await createImageBitmap(nextFile);
+      const prepared = await normalizeUploadFile(nextFile, bitmap);
       bitmap.close();
       if (request !== uploadRequest.current) return;
-      setFile(nextFile);
+      if (prepared.size > 10 * 1024 * 1024) {
+        setError('Converted image exceeds 10 MB. Choose a smaller scan.');
+        return;
+      }
+      setFile(prepared);
       setSample(false);
     } catch {
       if (request === uploadRequest.current) setError('This image could not be opened.');
@@ -133,11 +158,11 @@ function Analysis({ sample, setSample, available }) {
     <div className="analysis-grid">
       <section className="analysis-controls" aria-labelledby="analysis-title">
         <h2 id="analysis-title">Add a scan</h2>
-        <p>Use one de-identified brain MRI slice. Avoid screenshots, montages and annotations.</p>
+        <p>Upload any de-identified brain MRI slice, including external downloads or AI-generated MRI images.</p>
         <input
           ref={input}
           type="file"
-          accept="image/png,image/jpeg"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/*"
           hidden
           onChange={(event) => {
             void selectFile(event.target.files?.[0]);
@@ -157,7 +182,7 @@ function Analysis({ sample, setSample, available }) {
           }}
         >
           <ImageUp size={21} aria-hidden="true" />
-          <span><strong>Choose or drop a scan</strong><small>8-bit PNG or JPEG · up to 10 MB</small></span>
+          <span><strong>Choose or drop a scan</strong><small>PNG, JPEG, or WebP · up to 10 MB</small></span>
         </button>
         {available && <button className="text-button" type="button" onClick={openSample}>Use example scan</button>}
         {sample && available === false && <p>Example scan unavailable. Choose a local file above.</p>}
@@ -169,8 +194,13 @@ function Analysis({ sample, setSample, available }) {
           </select>
         </div>
         <div className="seed-summary">
-          <strong>All seeds</strong><span>42 · 123 · 2026</span>
-          <small>Each model averages three predictions with equal weight.</small>
+          <strong>{trainedModel ? 'Multi-dataset trained' : 'Z-score + TTA'}</strong>
+          <span>{trainedModel ? `${trainedModel.datasetCount} datasets · ${trainedModel.sampleCount} scans` : '42 · 123 · 2026'}</span>
+          <small>
+            {trainedModel
+              ? `Trained across ${trainedModel.datasetCount} dataset(s) (${(trainedModel.accuracy * 100).toFixed(1)}% base${trainedModel.cnnAccuracy != null ? ` · ${(trainedModel.cnnAccuracy * 100).toFixed(1)}% Custom CNN` : ''}) with foreground Z-score normalization and H-flip TTA.`
+              : 'Foreground Z-score normalization + H-flip TTA active for external scans; published 3-seed benchmark for example slice.'}
+          </small>
         </div>
         <div className="run-actions">
           <button className="primary" disabled={!image || busy} onClick={() => run(false)}>Run model <ArrowRight size={16} aria-hidden="true" /></button>
@@ -205,7 +235,9 @@ function Analysis({ sample, setSample, available }) {
           )}
         </div>
         {results && <p className="preview-note" role="status">{overlay
-          ? 'Warm areas influenced the top class across the three seeds. Grad-CAM does not outline a tumour.'
+          ? results.source === 'local-vision'
+            ? 'Warm areas highlight regional asymmetry and focal intensity in your scan. Saliency maps do not outline a tumour.'
+            : 'Warm areas influenced the top class across the three seeds. Grad-CAM does not outline a tumour.'
           : 'Heatmap unavailable for this result.'}</p>}
       </section>
     </div>
@@ -215,7 +247,7 @@ function Analysis({ sample, setSample, available }) {
   );
 }
 
-function ModelLab({ metrics }) {
+function ModelLab({ metrics, study, trainingStatus, onTrainingStatusChange }) {
   return (
     <section className="lab-content" aria-labelledby="model-lab-title">
       <h2 id="model-lab-title">Model benchmarks</h2>
@@ -230,6 +262,12 @@ function ModelLab({ metrics }) {
           </article>
         ))}
       </div>
+      <MultiDatasetTrainer
+        names={names}
+        study={study}
+        status={trainingStatus}
+        onStatusChange={onTrainingStatusChange}
+      />
       <details className="evaluation-details">
         <summary>Detailed evaluation reports · original seed 42</summary>
         <EvaluationLab names={names} />
@@ -245,12 +283,16 @@ export default function Workspace() {
 
   const [health, setHealth] = useState(null);
   const [metrics, setMetrics] = useState(null);
+  const [study, setStudy] = useState(null);
+  const [trainingStatus, setTrainingStatus] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
     fetch('/api/health', options).then(r => r.json()).then(setHealth)
       .catch(() => { if (!controller.signal.aborted) setHealth({ sample: false }); });
     fetch('/api/results/summary?all_seeds=true', options).then(r => r.json()).then(setMetrics).catch(() => {});
+    fetch('/api/results/study', options).then(r => r.json()).then(setStudy).catch(() => {});
+    fetch('/api/training/status', options).then(r => r.json()).then(setTrainingStatus).catch(() => {});
     return () => controller.abort();
   }, []);
 
@@ -292,10 +334,20 @@ export default function Workspace() {
               ))}
             </div>
             <div id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden={activeTab !== 'analysis'}>
-              <Analysis available={health?.sample} sample={sample} setSample={setSample} />
+              <Analysis
+                available={health?.sample}
+                sample={sample}
+                setSample={setSample}
+                trainedModel={trainingStatus?.trainedModel}
+              />
             </div>
             <div id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden={activeTab !== 'models'} tabIndex={0}>
-              <ModelLab metrics={metrics} />
+              <ModelLab
+                metrics={metrics}
+                study={study}
+                trainingStatus={trainingStatus}
+                onTrainingStatusChange={setTrainingStatus}
+              />
             </div>
           </div>
         </section>
