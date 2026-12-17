@@ -35,12 +35,25 @@ From the project root, in a Python virtual environment, run
 
 ```bash
 python -m pip install -r backend/requirements.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
+npm --prefix frontend --workspaces=false ci
+npm --prefix frontend --workspaces=false run build
 python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
 
-For frontend development, keep the API on port 8000, run `npm --prefix frontend run dev` in a second terminal and open the URL printed by Vite. Vite forwards `/api` requests and saved `/medcam` images to the local backend.
+For frontend development, keep the API on port 8000, run `npm --prefix frontend --workspaces=false run dev` in a second terminal and open the URL printed by Vite. Vite forwards `/api` requests and saved `/medcam` images to the local backend.
+
+### Node workspace with the multi-dataset trainer
+
+Run these commands from the project root to build the shared frontend and start the Node server.
+
+```bash
+npm install --workspaces=false --no-package-lock
+npm --prefix frontend --workspaces=false ci
+npm run build
+npm start
+```
+
+Open [MRI Analysis](http://localhost:3000/analysis/) and select **Model Lab** to find the multi-dataset trainer. This workflow uses local screening for uploaded scans. The Python workspace runs the checkpoint-backed benchmark. To use Vite with the Node server, set `BRAINSCAN_API_URL` to `http://127.0.0.1:3000` before starting Vite.
 
 ### Use the workspace
 

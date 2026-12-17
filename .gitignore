@@ -12,6 +12,7 @@ __pycache__/
 .DS_Store
 
 # Frontend & tracking artifacts
+/node_modules/
 /frontend/node_modules/
 /frontend/dist/
 /mlruns/
@@ -19,6 +20,8 @@ __pycache__/
 # Raw data, processed caches, checkpoints & reports (do not commit raw data or PDFs)
 /data/raw/
 /data/processed/
+/data/training_pool.json
+/data/trained_model.json
 Kaggle_Dataset/
 /checkpoints/
 *.pt

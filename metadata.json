@@ -1,0 +1,5 @@
+{
+  "name": "BrainScan AI",
+  "description": "Explore the BrainScan AI study of data leakage and explainability in brain MRI classification.",
+  "requestFramePermissions": []
+}

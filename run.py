@@ -62,9 +62,9 @@ def build_frontend():
         raise SystemExit('Install Node.js 22.12+ with npm, then retry.')
     dep_stamp = FRONT / 'node_modules/deps.sha256'
     if not dep_stamp.exists() or dep_stamp.read_text() != fingerprint(deps):
-        subprocess.run([npm, 'ci', '--include=dev', '--no-audit', '--no-fund'], cwd=FRONT, check=True)
+        subprocess.run([npm, 'ci', '--workspaces=false', '--include=dev', '--no-audit', '--no-fund'], cwd=FRONT, check=True)
         dep_stamp.write_text(fingerprint(deps))
-    subprocess.run([npm, 'run', 'build'], cwd=FRONT, check=True)
+    subprocess.run([npm, '--workspaces=false', 'run', 'build'], cwd=FRONT, check=True)
     stamp.write_text(key)
 
 
